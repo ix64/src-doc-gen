@@ -4,10 +4,13 @@ from pathlib import Path
 
 from .config import AppConfig
 from .errors import SrcDocGenError
-from .export import generate_documents
-from .models import FileCandidate
+from .export import generate_documents_from_scan
+from .models import FileCandidate, ReviewStatus, ScanResult
 from .scanner import scan_repository
 
+
+MANUAL_INCLUDE_REASON = "manual include from TUI"
+MANUAL_EXCLUDE_REASON = "manual exclude from TUI"
 
 STATUS_LABELS = {
     "included": "已纳入",
@@ -19,6 +22,8 @@ REASON_LABELS = {
     "binary or unreadable text file": "二进制或无法读取的文本文件",
     "comment stripping needs review": "注释剥离需复核",
     "eligible source file": "可纳入源码文件",
+    MANUAL_EXCLUDE_REASON: "TUI 手动排除",
+    MANUAL_INCLUDE_REASON: "TUI 手动纳入",
     "no non-comment source lines": "无非注释源码行",
     "unknown lexer": "未识别词法分析器",
     "unknown source language": "未识别源码语言",
@@ -33,6 +38,22 @@ def display_reason(reason: str) -> str:
     if reason.startswith("matched exclude glob: "):
         return f"匹配排除规则：{reason.removeprefix('matched exclude glob: ')}"
     return REASON_LABELS.get(reason, reason)
+
+
+def set_candidate_review_status(candidate: FileCandidate, status: ReviewStatus) -> None:
+    if status == "included":
+        if not candidate.lines:
+            raise ValueError("文件没有可用源码行，无法纳入")
+        candidate.status = "included"
+        candidate.reason = MANUAL_INCLUDE_REASON
+        return
+    if status == "excluded":
+        candidate.status = "excluded"
+        candidate.reason = MANUAL_EXCLUDE_REASON
+        candidate.selected_line_count = 0
+        return
+    candidate.status = "needs-review"
+    candidate.reason = "comment stripping needs review"
 
 
 def run_tui(repo: Path, out_dir: Path, config: AppConfig) -> None:
@@ -50,6 +71,9 @@ def run_tui(repo: Path, out_dir: Path, config: AppConfig) -> None:
         """
 
         BINDINGS = [
+            ("space", "toggle_status", "切换"),
+            ("i", "include", "纳入"),
+            ("e", "exclude", "排除"),
             ("g", "generate", "生成"),
             ("r", "refresh", "刷新"),
             ("q", "quit", "退出"),
@@ -63,50 +87,71 @@ def run_tui(repo: Path, out_dir: Path, config: AppConfig) -> None:
 
         def on_mount(self) -> None:
             self.title = "软著源码材料生成器"
+            self.scan: ScanResult | None = None
+            self.candidates_by_path: dict[str, FileCandidate] = {}
             self._load_scan()
 
         def action_refresh(self) -> None:
             self._load_scan()
 
-        def action_generate(self) -> None:
-            summary = self.query_one("#summary", Static)
-            try:
-                result = generate_documents(repo, out_dir, config)
-            except SrcDocGenError as error:
-                summary.update(f"导出失败：{error}")
+        def action_toggle_status(self) -> None:
+            candidate = self._current_candidate()
+            if candidate is None:
+                self._set_summary("没有可修改的文件")
                 return
-            summary.update(
-                f"已导出 {len(result.selection.lines)} 行源码到 {result.out_dir}"
+            next_status: ReviewStatus = (
+                "excluded" if candidate.status == "included" else "included"
             )
+            self._set_candidate_status(candidate, next_status)
+
+        def action_include(self) -> None:
+            candidate = self._current_candidate()
+            if candidate is None:
+                self._set_summary("没有可纳入的文件")
+                return
+            self._set_candidate_status(candidate, "included")
+
+        def action_exclude(self) -> None:
+            candidate = self._current_candidate()
+            if candidate is None:
+                self._set_summary("没有可排除的文件")
+                return
+            self._set_candidate_status(candidate, "excluded")
+
+        def action_generate(self) -> None:
+            if self.scan is None:
+                self._set_summary("尚未完成扫描，无法生成")
+                return
+            try:
+                result = generate_documents_from_scan(self.scan, out_dir, config)
+            except SrcDocGenError as error:
+                self._set_summary(f"导出失败：{error}")
+                return
+            self._set_summary(f"已导出 {len(result.selection.lines)} 行源码到 {result.out_dir}")
 
         def _load_scan(self) -> None:
-            summary = self.query_one("#summary", Static)
             table = self.query_one("#files", DataTable)
             table.clear(columns=True)
-            table.add_columns(
-                "文件路径",
-                "语言",
-                "过滤后行数",
-                "业务分",
-                "风险分",
-                "状态",
-                "原因",
-            )
+            table.cursor_type = "row"
+            table.add_column("文件路径", key="path")
+            table.add_column("语言", key="language")
+            table.add_column("过滤后行数", key="lines")
+            table.add_column("业务分", key="business")
+            table.add_column("风险分", key="risk")
+            table.add_column("状态", key="status")
+            table.add_column("原因", key="reason")
             try:
                 scan = scan_repository(repo, config)
             except SrcDocGenError as error:
-                summary.update(str(error))
+                self.scan = None
+                self.candidates_by_path = {}
+                self._set_summary(str(error))
                 return
+            self.scan = scan
+            self.candidates_by_path = {
+                candidate.path: candidate for candidate in scan.candidates
+            }
 
-            included = sum(1 for item in scan.candidates if item.status == "included")
-            needs_review = sum(
-                1 for item in scan.candidates if item.status == "needs-review"
-            )
-            excluded = sum(1 for item in scan.candidates if item.status == "excluded")
-            summary.update(
-                f"{scan.repo} | 模板={config.template} | 已纳入={included} "
-                f"待复核={needs_review} 已排除={excluded}"
-            )
             for candidate in sorted(
                 scan.candidates,
                 key=lambda item: (item.status != "included", -item.business_score, item.path),
@@ -119,6 +164,62 @@ def run_tui(repo: Path, out_dir: Path, config: AppConfig) -> None:
                     str(candidate.risk_score),
                     display_status(candidate),
                     display_reason(candidate.reason),
+                    key=candidate.path,
                 )
+            self._update_summary()
+
+        def _current_candidate(self) -> FileCandidate | None:
+            table = self.query_one("#files", DataTable)
+            if table.row_count == 0 or not table.is_valid_row_index(table.cursor_row):
+                return None
+            row = table.get_row_at(table.cursor_row)
+            if not row:
+                return None
+            return self.candidates_by_path.get(str(row[0]))
+
+        def _set_candidate_status(
+            self,
+            candidate: FileCandidate,
+            status: ReviewStatus,
+        ) -> None:
+            try:
+                set_candidate_review_status(candidate, status)
+            except ValueError as error:
+                self._set_summary(f"修改失败：{error}")
+                return
+
+            table = self.query_one("#files", DataTable)
+            table.update_cell(candidate.path, "status", display_status(candidate))
+            table.update_cell(
+                candidate.path,
+                "reason",
+                display_reason(candidate.reason),
+                update_width=True,
+            )
+            self._update_summary(f"{candidate.path} -> {display_status(candidate)}")
+
+        def _update_summary(self, message: str | None = None) -> None:
+            if self.scan is None:
+                self._set_summary(message or "尚未扫描")
+                return
+            included = sum(
+                1 for item in self.scan.candidates if item.status == "included"
+            )
+            needs_review = sum(
+                1 for item in self.scan.candidates if item.status == "needs-review"
+            )
+            excluded = sum(
+                1 for item in self.scan.candidates if item.status == "excluded"
+            )
+            summary = (
+                f"{self.scan.repo} | 模板={config.template} | 已纳入={included} "
+                f"待复核={needs_review} 已排除={excluded}"
+            )
+            if message:
+                summary = f"{summary} | {message}"
+            self._set_summary(summary)
+
+        def _set_summary(self, message: str) -> None:
+            self.query_one("#summary", Static).update(message)
 
     ReviewApp().run()
