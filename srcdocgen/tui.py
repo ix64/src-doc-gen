@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from rich.text import Text
+
 from .config import DEFAULT_CONFIG_FILE, AppConfig, save_config
 from .errors import SrcDocGenError
 from .export import generate_documents_from_scan
@@ -53,6 +55,10 @@ def display_status(candidate: FileCandidate) -> str:
 
 def display_language(language: str) -> str:
     return LANGUAGE_LABELS.get(language, language)
+
+
+def display_path(path: str) -> Text:
+    return Text(path, no_wrap=True, end="")
 
 
 def display_reason(reason: str) -> str:
@@ -121,7 +127,7 @@ def run_tui(repo: Path, out_dir: Path, config: AppConfig) -> None:
 
         def compose(self) -> ComposeResult:
             yield Header()
-            yield Static(id="summary")
+            yield Static(id="summary", markup=False)
             yield DataTable(id="files")
             yield Footer()
 
@@ -200,7 +206,7 @@ def run_tui(repo: Path, out_dir: Path, config: AppConfig) -> None:
                 key=lambda item: (item.status != "included", -item.business_score, item.path),
             ):
                 table.add_row(
-                    candidate.path,
+                    display_path(candidate.path),
                     display_language(candidate.language),
                     str(candidate.filtered_line_count),
                     str(candidate.business_score),
@@ -218,7 +224,7 @@ def run_tui(repo: Path, out_dir: Path, config: AppConfig) -> None:
             row = table.get_row_at(table.cursor_row)
             if not row:
                 return None
-            return self.candidates_by_path.get(str(row[0]))
+            return self.candidates_by_path.get(_cell_plain_text(row[0]))
 
         def _set_candidate_status(
             self,
@@ -277,3 +283,9 @@ def run_tui(repo: Path, out_dir: Path, config: AppConfig) -> None:
             self.query_one("#summary", Static).update(message)
 
     ReviewApp().run()
+
+
+def _cell_plain_text(value: object) -> str:
+    if isinstance(value, Text):
+        return value.plain
+    return str(value)

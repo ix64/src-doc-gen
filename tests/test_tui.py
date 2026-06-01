@@ -1,7 +1,9 @@
 from srcdocgen.models import FileCandidate
 from srcdocgen.config import AppConfig
 from srcdocgen.tui import (
+    _cell_plain_text,
     display_language,
+    display_path,
     display_reason,
     display_status,
     set_candidate_review_status,
@@ -33,6 +35,14 @@ def test_tui_displays_non_source_language_labels_in_chinese() -> None:
     assert display_language("lock-file") == "锁定文件"
     assert display_language("data-file") == "数据文件"
     assert display_language("python") == "python"
+
+
+def test_tui_displays_bracketed_paths_as_plain_text() -> None:
+    path = "app/(console)/zones/[zoneId]/publishing/page.tsx"
+    rendered = display_path(path)
+
+    assert rendered.plain == path
+    assert _cell_plain_text(rendered) == path
 
 
 def test_set_candidate_review_status_can_include_excluded_source() -> None:
