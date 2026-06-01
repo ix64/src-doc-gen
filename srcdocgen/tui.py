@@ -21,9 +21,9 @@ from .scanner import scan_repository
 
 
 STATUS_LABELS = {
-    "included": "已纳入",
-    "excluded": "已排除",
-    "needs-review": "待复核",
+    "included": "✓ 已纳入",
+    "excluded": "× 已排除",
+    "needs-review": "? 待复核",
 }
 
 REASON_LABELS = {

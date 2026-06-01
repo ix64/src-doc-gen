@@ -27,7 +27,7 @@ def test_tui_displays_status_and_reason_in_chinese() -> None:
         risk_score=0,
     )
 
-    assert display_status(candidate) == "已排除"
+    assert display_status(candidate) == "× 已排除"
     assert display_reason(candidate.reason) == "匹配排除规则：**/package-lock.json"
 
 
@@ -67,7 +67,7 @@ def test_tui_builds_code_preview_text_and_title() -> None:
     assert preview_text(candidate) == "export const title = 'ok';\nexport default Page;"
     assert preview_title(candidate) == (
         "预览过滤后源码 | app/(console)/zones/[zoneId]/publishing/page.tsx | "
-        "tsx | 已纳入"
+        "tsx | ✓ 已纳入"
     )
     syntax = preview_syntax(candidate)
     assert syntax.code == "export const title = 'ok';\nexport default Page;"
