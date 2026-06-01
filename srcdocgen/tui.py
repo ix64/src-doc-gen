@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
 
 from pygments.lexers import get_lexer_by_name
@@ -66,6 +67,10 @@ PREVIEW_LEXER_ALIASES = {
 }
 
 PREVIEW_BACKGROUND = "#272822"
+PREVIEW_KEY_BINDINGS = (
+    ("space", "toggle_status", "切换"),
+    ("escape", "close_preview", "退出"),
+)
 
 SORT_COLUMN_LABELS = {
     "path": "文件路径",
@@ -243,10 +248,10 @@ def _remove_value(values: list[str], value: str) -> None:
 def run_tui(repo: Path, out_dir: Path, config: AppConfig) -> None:
     from textual.app import App, ComposeResult
     from textual.containers import ScrollableContainer
-    from textual.screen import Screen
+    from textual.screen import ModalScreen
     from textual.widgets import DataTable, Footer, Header, Static
 
-    class CodePreviewScreen(Screen[None]):
+    class CodePreviewScreen(ModalScreen[None]):
         CSS = """
         #preview-title {
             padding: 1;
@@ -261,13 +266,16 @@ def run_tui(repo: Path, out_dir: Path, config: AppConfig) -> None:
         }
         """
 
-        BINDINGS = [
-            ("escape", "close_preview", "退出"),
-        ]
+        BINDINGS = list(PREVIEW_KEY_BINDINGS)
 
-        def __init__(self, candidate: FileCandidate) -> None:
+        def __init__(
+            self,
+            candidate: FileCandidate,
+            on_toggle_status: Callable[[FileCandidate], bool],
+        ) -> None:
             super().__init__()
             self.candidate = candidate
+            self.on_toggle_status = on_toggle_status
 
         def compose(self) -> ComposeResult:
             yield Static(preview_title(self.candidate), id="preview-title", markup=False)
@@ -287,6 +295,12 @@ def run_tui(repo: Path, out_dir: Path, config: AppConfig) -> None:
 
         def action_close_preview(self) -> None:
             self.dismiss()
+
+        def action_toggle_status(self) -> None:
+            if self.on_toggle_status(self.candidate):
+                self.query_one("#preview-title", Static).update(
+                    preview_title(self.candidate)
+                )
 
     class ReviewApp(App[None]):
         CSS = """
@@ -330,10 +344,7 @@ def run_tui(repo: Path, out_dir: Path, config: AppConfig) -> None:
             if candidate is None:
                 self._set_summary("没有可修改的文件")
                 return
-            next_status: ReviewStatus = (
-                "excluded" if candidate.status == "included" else "included"
-            )
-            self._set_candidate_status(candidate, next_status)
+            self._toggle_candidate_status(candidate)
 
         def action_include(self) -> None:
             candidate = self._current_candidate()
@@ -391,14 +402,17 @@ def run_tui(repo: Path, out_dir: Path, config: AppConfig) -> None:
                 self._open_preview(candidate)
                 return
             if is_toggle_status_column(column):
-                next_status: ReviewStatus = (
-                    "excluded" if candidate.status == "included" else "included"
-                )
-                self._set_candidate_status(candidate, next_status)
+                self._toggle_candidate_status(candidate)
                 return
 
         def _open_preview(self, candidate: FileCandidate) -> None:
-            self.push_screen(CodePreviewScreen(candidate))
+            self.push_screen(CodePreviewScreen(candidate, self._toggle_candidate_status))
+
+        def _toggle_candidate_status(self, candidate: FileCandidate) -> bool:
+            next_status: ReviewStatus = (
+                "excluded" if candidate.status == "included" else "included"
+            )
+            return self._set_candidate_status(candidate, next_status)
 
         def _sort_by_column(
             self,
@@ -495,21 +509,21 @@ def run_tui(repo: Path, out_dir: Path, config: AppConfig) -> None:
             self,
             candidate: FileCandidate,
             status: ReviewStatus,
-        ) -> None:
+        ) -> bool:
             try:
                 set_candidate_review_status(candidate, status)
             except ValueError as error:
                 self._set_summary(f"修改失败：{error}")
-                return
+                return False
             sync_review_rule(config, candidate.path, status)
             if self.scan is None:
                 self._set_summary("尚未完成扫描，无法保存配置")
-                return
+                return False
             try:
                 save_config(self.scan.repo / DEFAULT_CONFIG_FILE, config)
             except OSError as error:
                 self._set_summary(f"保存配置失败：{error}")
-                return
+                return False
 
             table = self.query_one("#files", DataTable)
             table.update_cell(candidate.path, "status", display_status(candidate))
@@ -523,6 +537,7 @@ def run_tui(repo: Path, out_dir: Path, config: AppConfig) -> None:
             self._update_summary(
                 f"{candidate.path} -> {display_status(candidate)}，已保存到 {DEFAULT_CONFIG_FILE}"
             )
+            return True
 
         def _update_summary(self, message: str | None = None) -> None:
             if self.scan is None:

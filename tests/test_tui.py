@@ -8,6 +8,7 @@ from srcdocgen.tui import (
     display_status,
     is_preview_column,
     is_toggle_status_column,
+    PREVIEW_KEY_BINDINGS,
     PREVIEW_BACKGROUND,
     preview_lexer,
     preview_syntax,
@@ -168,6 +169,13 @@ def test_tui_status_column_toggles_status() -> None:
     assert is_toggle_status_column("status") is True
     assert is_toggle_status_column("path") is False
     assert is_toggle_status_column(None) is False
+
+
+def test_tui_preview_key_bindings_only_expose_preview_actions() -> None:
+    binding_keys = {key for key, _action, _label in PREVIEW_KEY_BINDINGS}
+
+    assert binding_keys == {"space", "escape"}
+    assert binding_keys.isdisjoint({"g", "p", "r", "s"})
 
 
 def test_set_candidate_review_status_can_include_excluded_source() -> None:
