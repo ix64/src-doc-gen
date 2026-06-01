@@ -38,17 +38,6 @@ def _inspect_file(root: Path, relative_path: str, config: AppConfig) -> FileCand
     normalized_path = normalize_path(relative_path)
     language = language_for_path(normalized_path)
     excluded_by = matches_any(normalized_path, config.exclude_globs)
-    if excluded_by:
-        return FileCandidate(
-            path=normalized_path,
-            language=language,
-            status="excluded",
-            reason=f"matched exclude glob: {excluded_by}",
-            original_line_count=0,
-            filtered_line_count=0,
-            business_score=0,
-            risk_score=0,
-        )
 
     file_path = root / normalized_path
     text = _read_text(file_path)
@@ -84,7 +73,10 @@ def _inspect_file(root: Path, relative_path: str, config: AppConfig) -> FileCand
 
     status = "included"
     reason = "eligible source file"
-    if language == "unknown":
+    if excluded_by:
+        status = "excluded"
+        reason = f"matched exclude glob: {excluded_by}"
+    elif language == "unknown":
         status = "needs-review"
         reason = "unknown source language"
     elif filtered.needs_review:

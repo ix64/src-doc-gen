@@ -34,6 +34,14 @@ class GenerationResult:
 
 def generate_documents(repo: Path, out_dir: Path, config: AppConfig) -> GenerationResult:
     scan = scan_repository(repo, config)
+    return generate_documents_from_scan(scan, out_dir, config)
+
+
+def generate_documents_from_scan(
+    scan: ScanResult,
+    out_dir: Path,
+    config: AppConfig,
+) -> GenerationResult:
     selection = select_lines(scan, config)
 
     out_dir.mkdir(parents=True, exist_ok=True)

@@ -30,3 +30,29 @@ def test_scan_repository_filters_tracked_source(tmp_path: Path) -> None:
     assert by_path["src/service.py"].status == "included"
     assert by_path["src/service.py"].filtered_line_count == 3
     assert by_path["package-lock.json"].status == "excluded"
+
+
+def test_scan_repository_keeps_lines_for_excluded_source(tmp_path: Path) -> None:
+    subprocess.run(["git", "init"], cwd=tmp_path, check=True, capture_output=True)
+    tests_dir = tmp_path / "tests"
+    tests_dir.mkdir()
+    (tests_dir / "service_test.py").write_text(
+        "def test_service():\n"
+        "    # removed\n"
+        "    assert True\n",
+        encoding="utf-8",
+    )
+    subprocess.run(
+        ["git", "add", "tests/service_test.py"],
+        cwd=tmp_path,
+        check=True,
+        capture_output=True,
+    )
+
+    result = scan_repository(tmp_path, config_for_template("python"))
+    candidate = result.candidates[0]
+
+    assert candidate.status == "excluded"
+    assert candidate.reason == "matched exclude glob: **/tests/**"
+    assert candidate.filtered_line_count == 2
+    assert candidate.lines == ["def test_service():", "    assert True"]

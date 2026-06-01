@@ -5,7 +5,8 @@ from pathlib import Path
 import yaml
 
 from srcdocgen.config import AppConfig
-from srcdocgen.export import generate_documents
+from srcdocgen.export import generate_documents, generate_documents_from_scan
+from srcdocgen.scanner import scan_repository
 
 
 def test_generate_documents_writes_all_artifacts(tmp_path: Path) -> None:
@@ -38,3 +39,34 @@ def test_generate_documents_writes_all_artifacts(tmp_path: Path) -> None:
     assert manifest["artifacts"]["source-code.pdf"]
     assert manifest["artifacts"]["source-code.docx"]
     assert selection["files"][0]["selected_line_count"] == 10
+
+
+def test_generate_documents_from_scan_respects_modified_status(tmp_path: Path) -> None:
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    subprocess.run(["git", "init"], cwd=repo, check=True, capture_output=True)
+    (repo / "first.py").write_text(
+        "\n".join(f"def first_{index}(): return {index}" for index in range(1, 8)),
+        encoding="utf-8",
+    )
+    (repo / "second.py").write_text(
+        "\n".join(f"def second_{index}(): return {index}" for index in range(1, 8)),
+        encoding="utf-8",
+    )
+    subprocess.run(
+        ["git", "add", "first.py", "second.py"],
+        cwd=repo,
+        check=True,
+        capture_output=True,
+    )
+    config = AppConfig(page_count=1, lines_per_page=5)
+    scan = scan_repository(repo, config)
+    by_path = {candidate.path: candidate for candidate in scan.candidates}
+    by_path["first.py"].status = "excluded"
+    by_path["first.py"].reason = "manual exclude from TUI"
+
+    result = generate_documents_from_scan(scan, tmp_path / "out", config)
+
+    assert {line.path for line in result.selection.lines} == {"second.py"}
+    assert by_path["first.py"].selected_line_count == 0
+    assert by_path["second.py"].selected_line_count == 5
