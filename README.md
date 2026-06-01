@@ -28,6 +28,7 @@ uv run srcdocgen tui --repo ./project
 - PDF 使用 A4 页面、等宽字体、默认每页 50 行、共 60 页；短项目按实际行数生成页数。
 - 当过滤后源码不足 3000 行时，生成全部可纳入源码并提示建议上传全部源代码；不会补空、不伪造代码。
 - 当源码超过 3000 行时，按 PRD 取前 30 页连续源码和后 30 页连续源码。
+- PDF 在缺少系统 CJK 字体时会使用内置 Noto Sans Mono CJK SC fallback；字体来源记录在 `srcdocgen/assets/fonts/SOURCE.json`。
 
 ## 模板
 

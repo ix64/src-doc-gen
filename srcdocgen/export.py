@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+from importlib import resources
 import json
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -12,6 +13,7 @@ from docx.enum.text import WD_BREAK
 from docx.shared import Pt
 from reportlab.lib.pagesizes import A4
 from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFError
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen import canvas
 
@@ -72,7 +74,7 @@ def _write_pdf(
     config: AppConfig,
     page_count: int,
 ) -> None:
-    font_name = _register_mono_font()
+    font_name = _register_mono_font(config)
     page_width, page_height = A4
     margin_x = 36
     margin_top = 34
@@ -184,19 +186,42 @@ def _page_slice(
     return page_lines
 
 
-def _register_mono_font() -> str:
+def _register_mono_font(config: AppConfig) -> str:
     font_name = "SrcDocMono"
     if font_name in pdfmetrics.getRegisteredFontNames():
         return font_name
-    for candidate in (
+    for candidate in _font_candidates(config):
+        if candidate and candidate.exists():
+            try:
+                pdfmetrics.registerFont(TTFont(font_name, str(candidate)))
+            except TTFError:
+                continue
+            return font_name
+    return "Courier"
+
+
+def _font_candidates(config: AppConfig) -> list[Path | None]:
+    configured = Path(config.font_path).expanduser() if config.font_path else None
+    return [
+        configured,
+        Path("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc"),
+        Path("/usr/share/fonts/opentype/noto/NotoSansMonoCJK-Regular.ttc"),
+        Path("/usr/share/fonts/truetype/noto/NotoSansMonoCJKsc-Regular.ttf"),
+        Path("/usr/share/fonts/truetype/noto/NotoSansCJKsc-Regular.ttf"),
+        _bundled_font_path(),
         Path("/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf"),
         Path("/usr/share/fonts/dejavu/DejaVuSansMono.ttf"),
         Path("/System/Library/Fonts/Menlo.ttc"),
-    ):
-        if candidate.exists():
-            pdfmetrics.registerFont(TTFont(font_name, str(candidate)))
-            return font_name
-    return "Courier"
+    ]
+
+
+def _bundled_font_path() -> Path:
+    return Path(
+        resources.files("srcdocgen")
+        / "assets"
+        / "fonts"
+        / "NotoSansMonoCJKsc-VF.ttf"
+    )
 
 
 def _fit_text(text: str, font_name: str, font_size: float, max_width: float) -> str:

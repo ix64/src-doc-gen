@@ -23,6 +23,7 @@ class AppConfig:
     redact: bool = True
     page_count: int = 60
     lines_per_page: int = 50
+    font_path: str | None = None
     review_include_paths: list[str] = field(default_factory=list)
     review_exclude_paths: list[str] = field(default_factory=list)
 
@@ -37,6 +38,7 @@ class AppConfig:
             "redact": self.redact,
             "page_count": self.page_count,
             "lines_per_page": self.lines_per_page,
+            "font_path": self.font_path,
             "review": {
                 "include": self.review_include_paths,
                 "exclude": self.review_exclude_paths,
@@ -86,6 +88,8 @@ def load_config(
             setattr(config, field_name, int(data[field_name]))
     if "redact" in data:
         config.redact = bool(data["redact"])
+    if data.get("font_path"):
+        config.font_path = str(data["font_path"])
     review = data.get("review", {})
     if review:
         if not isinstance(review, dict):
@@ -123,6 +127,7 @@ def dump_config_toml(config: AppConfig) -> str:
         f"redact = {_toml_bool(config.redact)}",
         f"page_count = {config.page_count}",
         f"lines_per_page = {config.lines_per_page}",
+        f"font_path = {_toml_optional_string(config.font_path)}",
         "",
         "[review]",
         f"include = {_toml_array(config.review_include_paths)}",
@@ -157,6 +162,10 @@ def _toml_array(values: list[str]) -> str:
 
 def _toml_string(value: str) -> str:
     return json.dumps(value, ensure_ascii=False)
+
+
+def _toml_optional_string(value: str | None) -> str:
+    return '""' if not value else _toml_string(value)
 
 
 def _toml_bool(value: bool) -> str:

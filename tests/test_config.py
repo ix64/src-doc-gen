@@ -30,6 +30,7 @@ def test_load_config_reads_toml_and_review_rules(tmp_path: Path) -> None:
         "redact = false\n"
         "page_count = 2\n"
         "lines_per_page = 10\n"
+        'font_path = "/tmp/custom-font.ttf"\n'
         "\n"
         "[review]\n"
         'include = ["README.md"]\n'
@@ -48,6 +49,7 @@ def test_load_config_reads_toml_and_review_rules(tmp_path: Path) -> None:
     assert config.redact is False
     assert config.page_count == 2
     assert config.lines_per_page == 10
+    assert config.font_path == "/tmp/custom-font.ttf"
     assert config.review_include_paths == ["README.md"]
     assert config.review_exclude_paths == ["src/legacy.py"]
 

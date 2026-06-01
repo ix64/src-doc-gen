@@ -1,0 +1,27 @@
+{
+  "generated_at": "2026-06-01T03:38:14.906459+00:00",
+  "project": "Noto Sans Mono CJK SC",
+  "version": "Sans2.004",
+  "font_url": "https://raw.githubusercontent.com/notofonts/noto-cjk/Sans2.004/Sans/Variable/TTF/Mono/NotoSansMonoCJKsc-VF.ttf",
+  "font_sha256": "9fe57a71eb48e50cccb77903123d08857edefcf289c7b309462c4c3d82208126",
+  "license_zip_url": "https://github.com/notofonts/noto-cjk/releases/download/Sans2.004/13_NotoSansMonoCJKsc.zip",
+  "license_zip_sha256": "e252c39994f8a278676507600a955663c23c24a7827dc63a4300b2f7b427cd5d",
+  "license_member": "LICENSE",
+  "license_sha256": "6a73f9541c2de74158c0e7cf6b0a58ef774f5a780bf191f2d7ec9cc53efe2bf2",
+  "license": "SIL Open Font License 1.1",
+  "files": {
+    "NotoSansMonoCJKsc-VF.ttf": {
+      "path": "srcdocgen/assets/fonts/NotoSansMonoCJKsc-VF.ttf",
+      "sha256": "9fe57a71eb48e50cccb77903123d08857edefcf289c7b309462c4c3d82208126",
+      "bytes": 35375144,
+      "source_url": "https://raw.githubusercontent.com/notofonts/noto-cjk/Sans2.004/Sans/Variable/TTF/Mono/NotoSansMonoCJKsc-VF.ttf"
+    },
+    "OFL.txt": {
+      "path": "srcdocgen/assets/fonts/OFL.txt",
+      "sha256": "6a73f9541c2de74158c0e7cf6b0a58ef774f5a780bf191f2d7ec9cc53efe2bf2",
+      "bytes": 4301,
+      "source_zip_url": "https://github.com/notofonts/noto-cjk/releases/download/Sans2.004/13_NotoSansMonoCJKsc.zip",
+      "source_zip_member": "LICENSE"
+    }
+  }
+}
