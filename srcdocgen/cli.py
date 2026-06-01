@@ -60,7 +60,7 @@ def _build_parser() -> argparse.ArgumentParser:
     init_config.add_argument("--output", type=Path)
 
     generate = subparsers.add_parser("generate", help="generate PDF, DOCX and manifest")
-    generate.add_argument("--repo", type=Path, required=True)
+    generate.add_argument("--repo", type=Path, default=Path("."))
     generate.add_argument("--template", choices=sorted(TEMPLATES))
     generate.add_argument("--config", type=Path)
     generate.add_argument("--out-dir", type=Path, default=Path("softdoc"))

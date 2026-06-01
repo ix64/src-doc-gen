@@ -1,4 +1,5 @@
 from pathlib import Path
+from types import SimpleNamespace
 
 from srcdocgen.config import DEFAULT_CONFIG_FILE
 from srcdocgen import cli
@@ -85,3 +86,32 @@ def test_init_config_writes_software_metadata(tmp_path: Path) -> None:
 
     assert 'software_name = "测试系统"' in text
     assert 'software_version = "V1.0"' in text
+
+
+def test_generate_defaults_repo_to_current_directory(tmp_path: Path, monkeypatch) -> None:
+    out_dir = tmp_path / "out"
+    calls: list[tuple[str, Path, Path]] = []
+
+    def fake_load_config(repo: Path, explicit_path: Path | None, template: str | None):
+        calls.append(("load", repo, out_dir))
+        return SimpleNamespace()
+
+    def fake_generate_documents(repo: Path, out_dir: Path, _config):
+        calls.append(("generate", repo, out_dir))
+        return SimpleNamespace(
+            pdf_path=out_dir / "source-code.pdf",
+            docx_path=out_dir / "source-code.docx",
+            manifest_path=out_dir / "manifest.json",
+            selection_path=out_dir / "selection.yml",
+            selection=SimpleNamespace(warning=None),
+        )
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(cli, "load_config", fake_load_config)
+    monkeypatch.setattr(cli, "generate_documents", fake_generate_documents)
+
+    assert cli.main(["generate", "--out-dir", str(out_dir)]) == 0
+    assert calls == [
+        ("load", tmp_path, out_dir),
+        ("generate", tmp_path, out_dir.resolve()),
+    ]
