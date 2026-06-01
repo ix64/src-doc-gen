@@ -7,6 +7,7 @@ from srcdocgen.tui import (
     display_reason,
     display_status,
     is_preview_column,
+    is_toggle_status_column,
     PREVIEW_BACKGROUND,
     preview_lexer,
     preview_syntax,
@@ -161,6 +162,12 @@ def test_tui_path_column_opens_preview() -> None:
     assert is_preview_column("path") is True
     assert is_preview_column("language") is False
     assert is_preview_column(None) is False
+
+
+def test_tui_status_column_toggles_status() -> None:
+    assert is_toggle_status_column("status") is True
+    assert is_toggle_status_column("path") is False
+    assert is_toggle_status_column(None) is False
 
 
 def test_set_candidate_review_status_can_include_excluded_source() -> None:

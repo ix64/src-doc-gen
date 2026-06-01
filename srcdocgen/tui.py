@@ -161,6 +161,10 @@ def is_preview_column(column: str | None) -> bool:
     return column == "path"
 
 
+def is_toggle_status_column(column: str | None) -> bool:
+    return column == "status"
+
+
 def sort_candidates(
     candidates: list[FileCandidate],
     column: str | None,
@@ -378,13 +382,20 @@ def run_tui(repo: Path, out_dir: Path, config: AppConfig) -> None:
             self._sort_by_column(event.column_key.value, event.column_index)
 
         def on_data_table_cell_selected(self, event: DataTable.CellSelected) -> None:
-            if not is_preview_column(event.cell_key.column_key.value):
-                return
             candidate = self.candidates_by_path.get(event.cell_key.row_key.value)
             if candidate is None:
-                self._set_summary("没有可预览的文件")
+                self._set_summary("没有可修改的文件")
                 return
-            self._open_preview(candidate)
+            column = event.cell_key.column_key.value
+            if is_preview_column(column):
+                self._open_preview(candidate)
+                return
+            if is_toggle_status_column(column):
+                next_status: ReviewStatus = (
+                    "excluded" if candidate.status == "included" else "included"
+                )
+                self._set_candidate_status(candidate, next_status)
+                return
 
         def _open_preview(self, candidate: FileCandidate) -> None:
             self.push_screen(CodePreviewScreen(candidate))
