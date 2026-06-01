@@ -6,6 +6,8 @@ from srcdocgen.tui import (
     display_path,
     display_reason,
     display_status,
+    position_counter,
+    preview_page_counter,
     preview_lexer,
     preview_syntax,
     preview_text,
@@ -89,6 +91,20 @@ def test_tui_code_preview_handles_empty_files() -> None:
 
     assert preview_lexer(candidate.language) == "text"
     assert preview_text(candidate) == "文件没有可预览的源码行。"
+
+
+def test_tui_position_counter_uses_current_total_format() -> None:
+    assert position_counter(0, 10) == "1 / 10"
+    assert position_counter(4, 10) == "5 / 10"
+    assert position_counter(99, 10) == "10 / 10"
+    assert position_counter(0, 0) == "0 / 0"
+
+
+def test_tui_preview_page_counter_uses_current_total_format() -> None:
+    assert preview_page_counter(line_count=120, viewport_height=50, scroll_y=0) == "1 / 3"
+    assert preview_page_counter(line_count=120, viewport_height=50, scroll_y=50) == "2 / 3"
+    assert preview_page_counter(line_count=120, viewport_height=50, scroll_y=500) == "3 / 3"
+    assert preview_page_counter(line_count=0, viewport_height=0, scroll_y=0) == "1 / 1"
 
 
 def test_set_candidate_review_status_can_include_excluded_source() -> None:
