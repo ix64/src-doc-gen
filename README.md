@@ -1,0 +1,34 @@
+# src-doc-gen
+
+软著源代码材料生成器。第一版提供可安装的 Python CLI/TUI 骨架，从 Git 仓库扫描被跟踪源码，剥离注释和空行，按模板给出文件纳入建议，并导出：
+
+- `source-code.pdf`
+- `source-code.docx`
+- `manifest.json`
+- `selection.yml`
+
+## 安装与运行
+
+```bash
+uv run srcdocgen --help
+uv run srcdocgen init-config --repo ./project --template python
+uv run srcdocgen generate --repo ./project --template python --out-dir ./softdoc
+uv run srcdocgen tui --repo ./project
+```
+
+默认配置文件是目标仓库根目录下的 `srcdocgen.yml`。
+
+## 生成规则
+
+- 文件列表来自 `git ls-files`，不会修改目标仓库。
+- 自动排除依赖目录、构建产物、测试文件、锁文件和常见生成代码。
+- 使用 Pygments token 剥离注释，避免误删字符串、URL、正则中的注释符号。
+- PDF 使用 A4 页面、等宽字体、每页 50 行、共 60 页。
+- 当过滤后源码不足 3000 行时直接失败，不补空、不伪造代码。
+- 当源码超过 3000 行时，按 PRD 取前 30 页连续源码和后 30 页连续源码。
+
+## 模板
+
+内置模板：`android`、`ios`、`web`、`node`、`python`、`java`、`go`、`generic`。
+
+配置项支持模板、包含/排除 glob、业务关键词、风险关键词、单文件最大行数、脱敏开关、页数和每页行数。

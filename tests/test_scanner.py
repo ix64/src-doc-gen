@@ -1,0 +1,32 @@
+import subprocess
+from pathlib import Path
+
+from srcdocgen.config import config_for_template
+from srcdocgen.scanner import scan_repository
+
+
+def test_scan_repository_filters_tracked_source(tmp_path: Path) -> None:
+    subprocess.run(["git", "init"], cwd=tmp_path, check=True, capture_output=True)
+    src_dir = tmp_path / "src"
+    src_dir.mkdir()
+    (src_dir / "service.py").write_text(
+        "class Service:\n"
+        "    # removed\n"
+        "    def handle(self):\n"
+        "        return 'ok'\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "package-lock.json").write_text("{}", encoding="utf-8")
+    subprocess.run(
+        ["git", "add", "src/service.py", "package-lock.json"],
+        cwd=tmp_path,
+        check=True,
+        capture_output=True,
+    )
+
+    result = scan_repository(tmp_path, config_for_template("python"))
+
+    by_path = {candidate.path: candidate for candidate in result.candidates}
+    assert by_path["src/service.py"].status == "included"
+    assert by_path["src/service.py"].filtered_line_count == 3
+    assert by_path["package-lock.json"].status == "excluded"

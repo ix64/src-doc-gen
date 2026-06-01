@@ -1,7 +1,28 @@
 [project]
 name = "src-doc-gen"
 version = "0.1.0"
-description = "Add your description here"
+description = "Generate software copyright source-code materials from Git repositories."
 readme = "README.md"
-requires-python = ">=3.14"
-dependencies = []
+requires-python = ">=3.12"
+dependencies = [
+    "pygments>=2.19.0",
+    "python-docx>=1.1.2",
+    "pyyaml>=6.0.2",
+    "reportlab>=4.2.5",
+    "textual>=1.0.0",
+]
+
+[project.scripts]
+srcdocgen = "srcdocgen.cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3.4",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["srcdocgen"]

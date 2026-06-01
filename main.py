@@ -1,5 +1,4 @@
-def main():
-    print("Hello from src-doc-gen!")
+from srcdocgen.cli import main
 
 
 if __name__ == "__main__":
