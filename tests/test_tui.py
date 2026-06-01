@@ -215,13 +215,16 @@ def test_tui_status_column_toggles_status() -> None:
     assert is_toggle_status_column(None) is False
 
 
-def test_tui_key_bindings_put_escape_and_space_first() -> None:
+def test_tui_key_bindings_keep_primary_actions_first() -> None:
     main_keys = [key for key, _action, _label, _priority in MAIN_KEY_BINDINGS]
     preview_keys = [key for key, _action, _label in PREVIEW_KEY_BINDINGS]
-    main_priorities = {key: priority for key, _action, _label, priority in MAIN_KEY_BINDINGS}
+    main_priorities = {
+        key: priority for key, _action, _label, priority in MAIN_KEY_BINDINGS
+    }
 
-    assert main_keys[:2] == ["escape", "space"]
-    assert main_keys[2] == "enter"
+    assert main_keys[:3] == ["escape", "enter", "space"]
+    assert main_keys.index("left") > main_keys.index("s")
+    assert main_keys.index("right") > main_keys.index("s")
     assert "p" not in main_keys
     assert main_priorities["enter"] is True
     assert preview_keys == ["escape", "space"]
