@@ -11,3 +11,6 @@ wheels/
 
 # srcdocgen output
 softdoc/
+
+# Local srcdocgen review config
+srcdocgen.toml
