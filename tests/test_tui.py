@@ -5,7 +5,6 @@ from srcdocgen.tui import (
     clamp_column_index,
     column_header_label,
     column_key_at,
-    column_selection_label,
     display_language,
     display_path,
     display_reason,
@@ -15,13 +14,11 @@ from srcdocgen.tui import (
     PREVIEW_KEY_BINDINGS,
     PREVIEW_BACKGROUND,
     move_column_selection,
-    SELECTED_COLUMN_MARKER,
     SELECTED_HEADER_STYLE,
     preview_lexer,
     preview_syntax,
     preview_text,
     preview_title,
-    SORTED_HEADER_STYLE,
     set_candidate_review_status,
     sort_candidates,
     sort_label,
@@ -165,8 +162,6 @@ def test_tui_sort_state_toggles_current_column_direction() -> None:
     assert sort_label(None, False) == "排序=默认"
     assert sort_label("business", True) == "排序=业务分 ↓"
     assert sort_label("path", False) == "排序=文件路径 ↑"
-    assert column_selection_label("status") == "当前列=状态"
-    assert column_selection_label(None) == "当前列=无"
 
 
 def test_tui_column_selection_is_clamped() -> None:
@@ -183,13 +178,13 @@ def test_tui_header_label_highlights_selected_and_sorted_columns() -> None:
     selected_sorted = column_header_label("status", "status", "status", True)
     plain = column_header_label("status", "path", None, False)
 
-    assert selected.plain == f"{SELECTED_COLUMN_MARKER} 状态  "
+    assert selected.plain == "状态  "
     assert selected.style == SELECTED_HEADER_STYLE
-    assert sorted_header.plain == "  状态 ↓"
-    assert sorted_header.style == SORTED_HEADER_STYLE
-    assert selected_sorted.plain == f"{SELECTED_COLUMN_MARKER} 状态 ↓"
-    assert selected_sorted.style == SORTED_HEADER_STYLE
-    assert plain.plain == "  状态  "
+    assert sorted_header.plain == "状态 ↓"
+    assert sorted_header.style == ""
+    assert selected_sorted.plain == "状态 ↓"
+    assert selected_sorted.style == SELECTED_HEADER_STYLE
+    assert plain.plain == "状态  "
     assert plain.style == ""
 
 

@@ -83,9 +83,7 @@ TABLE_COLUMNS = (
 )
 
 SORT_COLUMN_LABELS = dict(TABLE_COLUMNS)
-SELECTED_COLUMN_MARKER = ">"
-SELECTED_HEADER_STYLE = "bold black on yellow"
-SORTED_HEADER_STYLE = "bold white on blue"
+SELECTED_HEADER_STYLE = "underline"
 
 DESC_FIRST_SORT_COLUMNS = {"lines", "business", "risk"}
 STATUS_SORT_ORDER = {
@@ -167,28 +165,20 @@ def sort_label(column: str | None, reverse: bool) -> str:
     return f"排序={SORT_COLUMN_LABELS.get(column, column)} {direction}"
 
 
-def column_selection_label(column: str | None) -> str:
-    if column is None:
-        return "当前列=无"
-    return f"当前列={SORT_COLUMN_LABELS.get(column, column)}"
-
-
 def column_header_label(
     column: str,
     selected_column: str | None,
     sort_column: str | None,
     sort_reverse: bool,
 ) -> Text:
-    marker = SELECTED_COLUMN_MARKER if column == selected_column else " "
     direction = " "
     style = ""
     if column == sort_column:
         direction = "↓" if sort_reverse else "↑"
-        style = SORTED_HEADER_STYLE
-    elif column == selected_column:
+    if column == selected_column:
         style = SELECTED_HEADER_STYLE
     return Text(
-        f"{marker} {SORT_COLUMN_LABELS.get(column, column)} {direction}",
+        f"{SORT_COLUMN_LABELS.get(column, column)} {direction}",
         style=style,
     )
 
@@ -609,7 +599,6 @@ def run_tui(repo: Path, out_dir: Path, config: AppConfig) -> None:
                     scroll=True,
                 )
             self._render_table_headers()
-            self._update_summary()
 
         def _render_table_headers(self) -> None:
             table = self.query_one("#files", DataTable)
@@ -682,7 +671,6 @@ def run_tui(repo: Path, out_dir: Path, config: AppConfig) -> None:
             summary = (
                 f"{self.scan.repo} | 模板={config.template} | 已纳入={included} "
                 f"待复核={needs_review} 已排除={excluded} | "
-                f"{column_selection_label(self._current_column_key())} | "
                 f"{sort_label(self.sort_column, self.sort_reverse)}"
             )
             if message:
