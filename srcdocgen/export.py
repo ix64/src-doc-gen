@@ -10,7 +10,9 @@ from pathlib import Path
 import yaml
 from docx import Document
 from docx.enum.section import WD_SECTION
-from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.enum.text import WD_TAB_ALIGNMENT
+from docx.oxml import OxmlElement
+from docx.oxml.ns import qn
 from docx.shared import Pt
 from reportlab.lib.pagesizes import A4
 from reportlab.pdfbase import pdfmetrics
@@ -78,8 +80,9 @@ def _write_pdf(
     font_name = _register_mono_font(config)
     page_width, page_height = A4
     margin_x = 36
-    margin_top = 34
+    margin_top = 54
     margin_bottom = 26
+    header_rule_y = page_height - 42
     line_height = (page_height - margin_top - margin_bottom) / config.lines_per_page
     font_size = min(9.0, line_height * 0.68)
     max_width = page_width - margin_x * 2
@@ -88,6 +91,18 @@ def _write_pdf(
     pdf.setTitle("source-code")
     for page_index in range(page_count):
         page_lines = _page_slice(lines, config, page_index)
+        _draw_pdf_header(
+            pdf,
+            page_width,
+            page_height,
+            margin_x,
+            header_rule_y,
+            font_name,
+            font_size,
+            config,
+            page_index,
+            page_count,
+        )
         y = page_height - margin_top - font_size
         pdf.setFont(font_name, font_size)
         for row_index, line in enumerate(page_lines, start=1):
@@ -95,16 +110,6 @@ def _write_pdf(
             rendered = f"{global_line:04d} {line.text}"
             pdf.drawString(margin_x, y, _fit_text(rendered, font_name, font_size, max_width))
             y -= line_height
-        _draw_pdf_page_number(
-            pdf,
-            page_width,
-            margin_x,
-            margin_bottom,
-            font_name,
-            font_size,
-            page_index,
-            page_count,
-        )
         pdf.showPage()
     pdf.save()
 
@@ -124,7 +129,7 @@ def _write_docx(
         section = document.sections[0]
         if page_index > 0:
             section = document.add_section(WD_SECTION.NEW_PAGE)
-        _set_docx_footer(section, _page_label(page_index, page_count))
+        _set_docx_header(section, config, _page_label(page_index, page_count))
         for row_index, line in enumerate(_page_slice(lines, config, page_index), start=1):
             global_line = page_index * config.lines_per_page + row_index
             paragraph = document.add_paragraph()
@@ -140,34 +145,77 @@ def _page_label(page_index: int, page_count: int) -> str:
     return f"{page_index + 1} / {page_count}"
 
 
-def _draw_pdf_page_number(
+def _software_header_text(config: AppConfig) -> str:
+    return f"软件名称：{config.software_name}  版本号：{config.software_version}"
+
+
+def _draw_pdf_header(
     pdf: canvas.Canvas,
     page_width: float,
+    page_height: float,
     margin_x: float,
-    margin_bottom: float,
+    rule_y: float,
     font_name: str,
     font_size: float,
+    config: AppConfig,
     page_index: int,
     page_count: int,
 ) -> None:
-    footer_size = min(8.0, font_size)
-    pdf.setFont(font_name, footer_size)
+    header_size = min(8.0, font_size)
+    page_label = _page_label(page_index, page_count)
+    label_width = pdfmetrics.stringWidth(page_label, font_name, header_size)
+    header_text = _fit_text(
+        _software_header_text(config),
+        font_name,
+        header_size,
+        page_width - margin_x * 2 - label_width - 18,
+    )
+    baseline_y = page_height - 28
+
+    pdf.setFont(font_name, header_size)
+    pdf.drawString(margin_x, baseline_y, header_text)
     pdf.drawRightString(
         page_width - margin_x,
-        margin_bottom * 0.45,
-        _page_label(page_index, page_count),
+        baseline_y,
+        page_label,
     )
+    pdf.setLineWidth(0.5)
+    pdf.line(margin_x, rule_y, page_width - margin_x, rule_y)
 
 
-def _set_docx_footer(section: object, label: str) -> None:
-    footer = section.footer
-    footer.is_linked_to_previous = False
-    paragraph = footer.paragraphs[0] if footer.paragraphs else footer.add_paragraph()
+def _set_docx_header(section: object, config: AppConfig, label: str) -> None:
+    header = section.header
+    header.is_linked_to_previous = False
+    paragraph = header.paragraphs[0] if header.paragraphs else header.add_paragraph()
     paragraph.clear()
-    paragraph.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-    run = paragraph.add_run(label)
+    paragraph.paragraph_format.space_before = Pt(0)
+    paragraph.paragraph_format.space_after = Pt(0)
+    paragraph.paragraph_format.tab_stops.clear_all()
+    paragraph.paragraph_format.tab_stops.add_tab_stop(
+        section.page_width - section.left_margin - section.right_margin,
+        WD_TAB_ALIGNMENT.RIGHT,
+    )
+    _set_docx_paragraph_bottom_border(paragraph)
+
+    run = paragraph.add_run(f"{_software_header_text(config)}\t{label}")
     run.font.name = "Courier New"
     run.font.size = Pt(8)
+
+
+def _set_docx_paragraph_bottom_border(paragraph: object) -> None:
+    p_pr = paragraph._p.get_or_add_pPr()
+    p_bdr = p_pr.find(qn("w:pBdr"))
+    if p_bdr is None:
+        p_bdr = OxmlElement("w:pBdr")
+        p_pr.append(p_bdr)
+    bottom = p_bdr.find(qn("w:bottom"))
+    if bottom is None:
+        bottom = OxmlElement("w:bottom")
+        p_bdr.append(bottom)
+    bottom.set(qn("w:val"), "single")
+    bottom.set(qn("w:sz"), "4")
+    bottom.set(qn("w:space"), "1")
+    bottom.set(qn("w:color"), "auto")
 
 
 def _write_selection(path: Path, scan: ScanResult) -> None:

@@ -15,6 +15,8 @@ DEFAULT_CONFIG_FILE = "srcdocgen.toml"
 @dataclass(slots=True)
 class AppConfig:
     template: str = "generic"
+    software_name: str = ""
+    software_version: str = ""
     include_globs: list[str] = field(default_factory=list)
     exclude_globs: list[str] = field(default_factory=list)
     business_keywords: list[str] = field(default_factory=list)
@@ -30,6 +32,8 @@ class AppConfig:
     def to_dict(self) -> dict[str, Any]:
         return {
             "template": self.template,
+            "software_name": self.software_name,
+            "software_version": self.software_version,
             "include_globs": self.include_globs,
             "exclude_globs": self.exclude_globs,
             "business_keywords": self.business_keywords,
@@ -76,6 +80,8 @@ def load_config(
         raise ValueError(f"unknown template '{template_name}', choose one of: {choices}")
 
     config = config_for_template(template_name)
+    config.software_name = str(data.get("software_name") or "")
+    config.software_version = str(data.get("software_version") or "")
     config.include_globs = _merge_lists(config.include_globs, data.get("include_globs"))
     config.exclude_globs = _merge_lists(config.exclude_globs, data.get("exclude_globs"))
     config.business_keywords = _merge_lists(
@@ -119,6 +125,8 @@ def save_config(path: Path, config: AppConfig) -> Path:
 def dump_config_toml(config: AppConfig) -> str:
     lines = [
         f"template = {_toml_string(config.template)}",
+        f"software_name = {_toml_string(config.software_name)}",
+        f"software_version = {_toml_string(config.software_version)}",
         f"include_globs = {_toml_array(config.include_globs)}",
         f"exclude_globs = {_toml_array(config.exclude_globs)}",
         f"business_keywords = {_toml_array(config.business_keywords)}",

@@ -7,7 +7,7 @@ import yaml
 
 from srcdocgen.config import AppConfig
 from srcdocgen.export import (
-    _draw_pdf_page_number,
+    _draw_pdf_header,
     _page_label,
     generate_documents,
     generate_documents_from_scan,
@@ -47,7 +47,9 @@ def test_generate_documents_writes_all_artifacts(tmp_path: Path) -> None:
     assert selection["files"][0]["selected_line_count"] == 10
 
 
-def test_generated_documents_include_page_numbers(tmp_path: Path) -> None:
+def test_generated_documents_include_header_metadata_and_page_numbers(
+    tmp_path: Path,
+) -> None:
     repo = tmp_path / "repo"
     repo.mkdir()
     subprocess.run(["git", "init"], cwd=repo, check=True, capture_output=True)
@@ -60,47 +62,80 @@ def test_generated_documents_include_page_numbers(tmp_path: Path) -> None:
     result = generate_documents(
         repo,
         tmp_path / "out",
-        AppConfig(page_count=2, lines_per_page=5, max_lines_per_file=20),
+        AppConfig(
+            software_name="测试软件",
+            software_version="V1.0",
+            page_count=2,
+            lines_per_page=5,
+            max_lines_per_file=20,
+        ),
     )
 
     with ZipFile(result.docx_path) as archive:
+        header_xml = "\n".join(
+            archive.read(name).decode("utf-8")
+            for name in archive.namelist()
+            if name.startswith("word/header")
+        )
         footer_xml = "\n".join(
             archive.read(name).decode("utf-8")
             for name in archive.namelist()
             if name.startswith("word/footer")
         )
 
-    assert "1 / 2" in footer_xml
-    assert "2 / 2" in footer_xml
+    assert "软件名称：测试软件" in header_xml
+    assert "版本号：V1.0" in header_xml
+    assert "1 / 2" in header_xml
+    assert "2 / 2" in header_xml
+    assert "w:bottom" in header_xml
+    assert "1 / 2" not in footer_xml
+    assert "2 / 2" not in footer_xml
 
 
-def test_pdf_page_number_uses_current_total_format() -> None:
+def test_pdf_header_uses_metadata_page_number_and_rule() -> None:
     class FakePdf:
         def __init__(self) -> None:
             self.font_calls: list[tuple[str, float]] = []
-            self.text_calls: list[tuple[float, float, str]] = []
+            self.left_text_calls: list[tuple[float, float, str]] = []
+            self.right_text_calls: list[tuple[float, float, str]] = []
+            self.line_width_calls: list[float] = []
+            self.line_calls: list[tuple[float, float, float, float]] = []
 
         def setFont(self, font_name: str, font_size: float) -> None:
             self.font_calls.append((font_name, font_size))
 
+        def drawString(self, x: float, y: float, text: str) -> None:
+            self.left_text_calls.append((x, y, text))
+
         def drawRightString(self, x: float, y: float, text: str) -> None:
-            self.text_calls.append((x, y, text))
+            self.right_text_calls.append((x, y, text))
+
+        def setLineWidth(self, width: float) -> None:
+            self.line_width_calls.append(width)
+
+        def line(self, x1: float, y1: float, x2: float, y2: float) -> None:
+            self.line_calls.append((x1, y1, x2, y2))
 
     pdf = FakePdf()
-    _draw_pdf_page_number(
+    _draw_pdf_header(
         pdf,
         page_width=595,
+        page_height=842,
         margin_x=36,
-        margin_bottom=26,
+        rule_y=800,
         font_name="Courier",
         font_size=9,
+        config=AppConfig(software_name="测试软件", software_version="V1.0"),
         page_index=1,
         page_count=3,
     )
 
     assert _page_label(1, 3) == "2 / 3"
     assert pdf.font_calls == [("Courier", 8.0)]
-    assert pdf.text_calls == [(559, 11.700000000000001, "2 / 3")]
+    assert pdf.left_text_calls == [(36, 814, "软件名称：测试软件  版本号：V1.0")]
+    assert pdf.right_text_calls == [(559, 814, "2 / 3")]
+    assert pdf.line_width_calls == [0.5]
+    assert pdf.line_calls == [(36, 800, 559, 800)]
 
 
 def test_generate_documents_from_scan_respects_modified_status(tmp_path: Path) -> None:

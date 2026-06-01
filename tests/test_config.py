@@ -15,6 +15,8 @@ def test_save_default_config_writes_toml(tmp_path: Path) -> None:
 
     assert path.name == "srcdocgen.toml"
     assert 'template = "python"' in text
+    assert 'software_name = ""' in text
+    assert 'software_version = ""' in text
     assert "[review]" in text
 
 
@@ -22,6 +24,8 @@ def test_load_config_reads_toml_and_review_rules(tmp_path: Path) -> None:
     config_path = tmp_path / DEFAULT_CONFIG_FILE
     config_path.write_text(
         'template = "generic"\n'
+        'software_name = "测试软件"\n'
+        'software_version = "V1.0"\n'
         'include_globs = ["src/**"]\n'
         'exclude_globs = ["docs/**"]\n'
         'business_keywords = ["service"]\n'
@@ -41,6 +45,8 @@ def test_load_config_reads_toml_and_review_rules(tmp_path: Path) -> None:
     config = load_config(tmp_path)
 
     assert config.template == "generic"
+    assert config.software_name == "测试软件"
+    assert config.software_version == "V1.0"
     assert "src/**" in config.include_globs
     assert "docs/**" in config.exclude_globs
     assert "service" in config.business_keywords
@@ -62,5 +68,7 @@ def test_save_config_writes_review_rules(tmp_path: Path) -> None:
     save_config(tmp_path / DEFAULT_CONFIG_FILE, config)
     loaded = load_config(tmp_path)
 
+    assert loaded.software_name == config.software_name
+    assert loaded.software_version == config.software_version
     assert loaded.review_include_paths == ["README.md"]
     assert loaded.review_exclude_paths == ["src/legacy.py"]

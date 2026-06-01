@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from srcdocgen.models import FileCandidate
 from srcdocgen.config import AppConfig
 from srcdocgen.tui import (
@@ -11,6 +13,7 @@ from srcdocgen.tui import (
     display_status,
     footer_key_sort_key,
     FOOTER_KEY_ORDER,
+    generation_success_message,
     header_sort_column_key,
     _invalidate_data_table_render_cache,
     is_preview_column,
@@ -25,6 +28,8 @@ from srcdocgen.tui import (
     preview_text,
     preview_title,
     set_candidate_review_status,
+    set_software_metadata,
+    software_metadata_missing,
     sort_candidates,
     sync_review_rule,
     toggle_sort_state,
@@ -233,7 +238,7 @@ def test_tui_key_bindings_keep_primary_actions_first() -> None:
     assert main_keys.index("left") > main_keys.index("s")
     assert main_keys.index("right") > main_keys.index("s")
     assert "p" not in main_keys
-    assert main_priorities["enter"] is True
+    assert main_priorities["enter"] is False
     assert preview_keys == ["escape", "space"]
     assert set(preview_keys).isdisjoint({"g", "p", "r", "s"})
 
@@ -289,3 +294,37 @@ def test_sync_review_rule_moves_paths_between_include_and_exclude() -> None:
 
     assert config.review_include_paths == ["README.md"]
     assert config.review_exclude_paths == ["src/app.py"]
+
+
+def test_software_metadata_missing_requires_both_fields() -> None:
+    assert software_metadata_missing(AppConfig()) is True
+    assert software_metadata_missing(AppConfig(software_name="测试软件")) is True
+    assert software_metadata_missing(AppConfig(software_version="V1.0")) is True
+    assert (
+        software_metadata_missing(
+            AppConfig(software_name="测试软件", software_version="V1.0")
+        )
+        is False
+    )
+
+
+def test_set_software_metadata_trims_and_rejects_empty_values() -> None:
+    config = AppConfig()
+
+    set_software_metadata(config, " 测试软件 ", " V1.0 ")
+
+    assert config.software_name == "测试软件"
+    assert config.software_version == "V1.0"
+
+    try:
+        set_software_metadata(config, "", "V1.1")
+    except ValueError as error:
+        assert str(error) == "软件名称和版本号不能为空"
+    else:
+        raise AssertionError("expected ValueError")
+
+
+def test_generation_success_message_uses_dialog_friendly_lines() -> None:
+    message = generation_success_message(10, Path("/tmp/softdoc"), "源码不足")
+
+    assert message == "已导出 10 行源码到 /tmp/softdoc\n源码不足"

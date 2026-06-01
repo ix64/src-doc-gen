@@ -74,7 +74,7 @@ PREVIEW_KEY_BINDINGS = (
 MAIN_KEY_BINDINGS = (
     ("escape", "quit", "退出", False),
     ("space", "toggle_status", "切换", False),
-    ("enter", "preview", "预览", True),
+    ("enter", "preview", "预览", False),
     ("g", "generate", "生成", False),
     ("r", "refresh", "刷新", False),
     ("s", "sort_current_column", "排序", False),
@@ -296,6 +296,26 @@ def sync_review_rule(config: AppConfig, path: str, status: ReviewStatus) -> None
         _remove_value(config.review_include_paths, path)
 
 
+def software_metadata_missing(config: AppConfig) -> bool:
+    return not config.software_name.strip() or not config.software_version.strip()
+
+
+def set_software_metadata(config: AppConfig, name: str, version: str) -> None:
+    name = name.strip()
+    version = version.strip()
+    if not name or not version:
+        raise ValueError("软件名称和版本号不能为空")
+    config.software_name = name
+    config.software_version = version
+
+
+def generation_success_message(line_count: int, out_dir: Path, warning: str | None) -> str:
+    message = f"已导出 {line_count} 行源码到 {out_dir}"
+    if warning:
+        message = f"{message}\n{warning}"
+    return message
+
+
 def _add_unique(values: list[str], value: str) -> None:
     if value not in values:
         values.append(value)
@@ -310,10 +330,10 @@ def run_tui(repo: Path, out_dir: Path, config: AppConfig) -> None:
     from textual import events
     from textual.app import App, ComposeResult
     from textual.binding import Binding
-    from textual.containers import ScrollableContainer
+    from textual.containers import Container, Horizontal, ScrollableContainer
     from textual.coordinate import Coordinate
     from textual.screen import ModalScreen
-    from textual.widgets import DataTable, Footer, Header, Static
+    from textual.widgets import Button, DataTable, Footer, Header, Input, Static
     from textual.widgets._footer import FooterKey
 
     class OrderedFooter(Footer):
@@ -341,6 +361,9 @@ def run_tui(repo: Path, out_dir: Path, config: AppConfig) -> None:
                 ).data_bind(compact=Footer.compact)
 
     class ReviewDataTable(DataTable):
+        def action_select_cursor(self) -> None:
+            self.app.action_preview()
+
         async def _on_click(self, event: events.Click) -> None:
             meta = event.style.meta
             row_index = meta.get("row")
@@ -422,6 +445,166 @@ def run_tui(repo: Path, out_dir: Path, config: AppConfig) -> None:
                     preview_title(self.candidate)
                 )
 
+    class SoftwareMetadataScreen(ModalScreen[None]):
+        CSS = """
+        SoftwareMetadataScreen {
+            align: center middle;
+        }
+        #metadata-dialog {
+            width: 68;
+            height: auto;
+            padding: 1 2;
+            border: round $accent;
+            background: $surface;
+        }
+        #metadata-title {
+            text-style: bold;
+            margin-bottom: 1;
+        }
+        .metadata-label {
+            margin-top: 1;
+        }
+        #metadata-error {
+            color: $error;
+            min-height: 1;
+            margin-top: 1;
+        }
+        #metadata-actions {
+            height: auto;
+            align-horizontal: right;
+            margin-top: 1;
+        }
+        """
+
+        BINDINGS = [
+            Binding("enter", "save_metadata", "保存", priority=True),
+            ("ctrl+s", "save_metadata", "保存"),
+            Binding("tab", "focus_next", "下一项", show=False),
+            Binding("shift+tab", "focus_previous", "上一项", show=False),
+        ]
+
+        def __init__(
+            self,
+            config: AppConfig,
+            config_path: Path,
+            on_saved: Callable[[], None],
+        ) -> None:
+            super().__init__()
+            self.config = config
+            self.config_path = config_path
+            self.on_saved = on_saved
+
+        def compose(self) -> ComposeResult:
+            yield Container(
+                Static("填写软件信息", id="metadata-title", markup=False),
+                Static("软件名称", classes="metadata-label", markup=False),
+                Input(value=self.config.software_name, id="software-name"),
+                Static("版本号", classes="metadata-label", markup=False),
+                Input(value=self.config.software_version, id="software-version"),
+                Static("", id="metadata-error", markup=False),
+                Horizontal(
+                    Button("保存", id="metadata-save", variant="primary"),
+                    id="metadata-actions",
+                ),
+                id="metadata-dialog",
+            )
+
+        def on_mount(self) -> None:
+            field_id = (
+                "#software-name"
+                if not self.config.software_name.strip()
+                else "#software-version"
+            )
+            self.query_one(field_id, Input).focus()
+
+        def on_button_pressed(self, event: Button.Pressed) -> None:
+            if event.button.id == "metadata-save":
+                self._save_metadata()
+
+        def on_input_submitted(self, _event: Input.Submitted) -> None:
+            self._save_metadata()
+
+        def action_save_metadata(self) -> None:
+            self._save_metadata()
+
+        def action_focus_next(self) -> None:
+            self.focus_next()
+
+        def action_focus_previous(self) -> None:
+            self.focus_previous()
+
+        def _save_metadata(self) -> None:
+            name_input = self.query_one("#software-name", Input)
+            version_input = self.query_one("#software-version", Input)
+            try:
+                set_software_metadata(self.config, name_input.value, version_input.value)
+                save_config(self.config_path, self.config)
+            except (OSError, ValueError) as error:
+                self.query_one("#metadata-error", Static).update(f"保存失败：{error}")
+                if not name_input.value.strip():
+                    name_input.focus()
+                elif not version_input.value.strip():
+                    version_input.focus()
+                return
+            self.dismiss()
+            self.on_saved()
+
+    class MessageDialogScreen(ModalScreen[None]):
+        CSS = """
+        MessageDialogScreen {
+            align: center middle;
+        }
+        #message-dialog {
+            width: 72;
+            height: auto;
+            padding: 1 2;
+            border: round $success;
+            background: $surface;
+        }
+        #message-title {
+            text-style: bold;
+            margin-bottom: 1;
+        }
+        #message-body {
+            margin-bottom: 1;
+        }
+        #message-actions {
+            height: auto;
+            align-horizontal: right;
+        }
+        """
+
+        BINDINGS = [
+            Binding("enter", "close_dialog", "关闭", priority=True),
+            Binding("escape", "close_dialog", "关闭", priority=True),
+        ]
+
+        def __init__(self, title: str, message: str) -> None:
+            super().__init__()
+            self.dialog_title = title
+            self.message = message
+
+        def compose(self) -> ComposeResult:
+            yield Container(
+                Static(self.dialog_title, id="message-title", markup=False),
+                Static(self.message, id="message-body", markup=False),
+                Horizontal(
+                    Button("确定", id="message-close", variant="primary"),
+                    id="message-actions",
+                ),
+                id="message-dialog",
+            )
+
+        def on_mount(self) -> None:
+            self.query_one("#message-close", Button).focus()
+
+        def on_button_pressed(self, event: Button.Pressed) -> None:
+            if event.button.id == "message-close":
+                self.dismiss()
+
+        def action_close_dialog(self) -> None:
+            self.dismiss()
+
     class ReviewApp(App[None]):
         CSS = """
         #summary {
@@ -452,6 +635,16 @@ def run_tui(repo: Path, out_dir: Path, config: AppConfig) -> None:
             self.selected_column_index = 0
             self.sort_column: str | None = None
             self.sort_reverse = False
+            if software_metadata_missing(config):
+                self._set_summary("请先填写软件名称和版本号")
+                self.push_screen(
+                    SoftwareMetadataScreen(
+                        config,
+                        repo / DEFAULT_CONFIG_FILE,
+                        self._load_scan,
+                    )
+                )
+                return
             self._load_scan()
 
         def action_select_previous_column(self) -> None:
@@ -498,10 +691,12 @@ def run_tui(repo: Path, out_dir: Path, config: AppConfig) -> None:
             except SrcDocGenError as error:
                 self._set_summary(f"导出失败：{error}")
                 return
-            message = f"已导出 {len(result.selection.lines)} 行源码到 {result.out_dir}"
-            if result.selection.warning:
-                message = f"{message} | {result.selection.warning}"
-            self._set_summary(message)
+            message = generation_success_message(
+                len(result.selection.lines),
+                result.out_dir,
+                result.selection.warning,
+            )
+            self.push_screen(MessageDialogScreen("导出成功", message))
 
         def action_preview(self) -> None:
             candidate = self._current_candidate()
