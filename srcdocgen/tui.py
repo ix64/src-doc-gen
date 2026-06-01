@@ -49,6 +49,35 @@ LANGUAGE_LABELS = {
     "unknown": "未知",
 }
 
+TEXT_AREA_LANGUAGES = {
+    "bash",
+    "css",
+    "go",
+    "html",
+    "java",
+    "javascript",
+    "json",
+    "markdown",
+    "python",
+    "rust",
+    "sql",
+    "toml",
+    "xml",
+    "yaml",
+}
+
+PREVIEW_LANGUAGE_ALIASES = {
+    "config-file": "toml",
+    "data-file": "json",
+    "jsx": "javascript",
+    "less": "css",
+    "sass": "css",
+    "scss": "css",
+    "tsx": "javascript",
+    "typescript": "javascript",
+    "vue": "html",
+}
+
 
 def display_status(candidate: FileCandidate) -> str:
     return STATUS_LABELS.get(candidate.status, candidate.status)
@@ -66,6 +95,26 @@ def display_reason(reason: str) -> str:
     if reason.startswith("matched exclude glob: "):
         return f"匹配排除规则：{reason.removeprefix('matched exclude glob: ')}"
     return REASON_LABELS.get(reason, reason)
+
+
+def preview_language(language: str) -> str | None:
+    resolved = PREVIEW_LANGUAGE_ALIASES.get(language, language)
+    if resolved in TEXT_AREA_LANGUAGES:
+        return resolved
+    return None
+
+
+def preview_text(candidate: FileCandidate) -> str:
+    if not candidate.lines:
+        return "文件没有可预览的源码行。"
+    return "\n".join(candidate.lines)
+
+
+def preview_title(candidate: FileCandidate) -> str:
+    return (
+        f"预览过滤后源码 | {candidate.path} | "
+        f"{display_language(candidate.language)} | {display_status(candidate)}"
+    )
 
 
 def set_candidate_review_status(candidate: FileCandidate, status: ReviewStatus) -> None:
@@ -105,7 +154,45 @@ def _remove_value(values: list[str], value: str) -> None:
 
 def run_tui(repo: Path, out_dir: Path, config: AppConfig) -> None:
     from textual.app import App, ComposeResult
-    from textual.widgets import DataTable, Footer, Header, Static
+    from textual.screen import Screen
+    from textual.widgets import DataTable, Footer, Header, Static, TextArea
+
+    class CodePreviewScreen(Screen[None]):
+        CSS = """
+        #preview-title {
+            padding: 1;
+        }
+        #preview-code {
+            height: 1fr;
+        }
+        """
+
+        BINDINGS = [
+            ("escape", "close_preview", "返回"),
+            ("q", "close_preview", "返回"),
+        ]
+
+        def __init__(self, candidate: FileCandidate) -> None:
+            super().__init__()
+            self.candidate = candidate
+
+        def compose(self) -> ComposeResult:
+            yield Static(preview_title(self.candidate), id="preview-title", markup=False)
+            yield TextArea(
+                preview_text(self.candidate),
+                language=preview_language(self.candidate.language),
+                read_only=True,
+                show_cursor=False,
+                show_line_numbers=True,
+                id="preview-code",
+            )
+            yield Footer()
+
+        def on_mount(self) -> None:
+            self.query_one("#preview-code", TextArea).focus()
+
+        def action_close_preview(self) -> None:
+            self.dismiss()
 
     class ReviewApp(App[None]):
         CSS = """
@@ -122,6 +209,7 @@ def run_tui(repo: Path, out_dir: Path, config: AppConfig) -> None:
             ("i", "include", "纳入"),
             ("e", "exclude", "排除"),
             ("g", "generate", "生成"),
+            ("p", "preview", "预览"),
             ("r", "refresh", "刷新"),
             ("q", "quit", "退出"),
         ]
@@ -178,6 +266,13 @@ def run_tui(repo: Path, out_dir: Path, config: AppConfig) -> None:
             if result.selection.warning:
                 message = f"{message} | {result.selection.warning}"
             self._set_summary(message)
+
+        def action_preview(self) -> None:
+            candidate = self._current_candidate()
+            if candidate is None:
+                self._set_summary("没有可预览的文件")
+                return
+            self.push_screen(CodePreviewScreen(candidate))
 
         def _load_scan(self) -> None:
             table = self.query_one("#files", DataTable)

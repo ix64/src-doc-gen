@@ -6,6 +6,9 @@ from srcdocgen.tui import (
     display_path,
     display_reason,
     display_status,
+    preview_language,
+    preview_text,
+    preview_title,
     set_candidate_review_status,
     sync_review_rule,
 )
@@ -44,6 +47,43 @@ def test_tui_displays_bracketed_paths_as_plain_text() -> None:
 
     assert rendered.plain == path
     assert _cell_plain_text(rendered) == path
+
+
+def test_tui_builds_code_preview_text_and_title() -> None:
+    candidate = FileCandidate(
+        path="app/(console)/zones/[zoneId]/publishing/page.tsx",
+        language="tsx",
+        status="included",
+        reason="eligible source file",
+        original_line_count=3,
+        filtered_line_count=2,
+        business_score=0,
+        risk_score=0,
+        lines=["export const title = 'ok';", "export default Page;"],
+    )
+
+    assert preview_language(candidate.language) == "javascript"
+    assert preview_text(candidate) == "export const title = 'ok';\nexport default Page;"
+    assert preview_title(candidate) == (
+        "预览过滤后源码 | app/(console)/zones/[zoneId]/publishing/page.tsx | "
+        "tsx | 已纳入"
+    )
+
+
+def test_tui_code_preview_handles_empty_files() -> None:
+    candidate = FileCandidate(
+        path="image.png",
+        language="unknown",
+        status="excluded",
+        reason="binary or unreadable text file",
+        original_line_count=0,
+        filtered_line_count=0,
+        business_score=0,
+        risk_score=0,
+    )
+
+    assert preview_language(candidate.language) is None
+    assert preview_text(candidate) == "文件没有可预览的源码行。"
 
 
 def test_set_candidate_review_status_can_include_excluded_source() -> None:
