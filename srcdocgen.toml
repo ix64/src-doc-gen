@@ -1,0 +1,16 @@
+template = "python"
+software_name = "软著源代码材料生成器"
+software_version = "V1.0"
+include_globs = ["src/**", "app/**", "services/**", "models/**"]
+exclude_globs = [".git/**", "**/.git/**", "**/.idea/**", "**/.vscode/**", "**/__pycache__/**", "**/.pytest_cache/**", "**/node_modules/**", "**/Pods/**", "**/DerivedData/**", "**/vendor/**", "**/dist/**", "**/build/**", "**/target/**", "**/coverage/**", "**/.next/**", "**/.nuxt/**", "**/generated/**", "**/gen/**", "**/migrations/**", "**/test/**", "**/tests/**", "**/__tests__/**", "**/*Test.*", "**/*Tests.*", "**/*.test.*", "**/*.spec.*", "**/*.min.js", "**/*.map", "**/package-lock.json", "**/pnpm-lock.yaml", "**/yarn.lock", "**/poetry.lock", "**/uv.lock", "**/Cargo.lock", "**/go.sum", "**/*.json", "**/*.lock", "**/*.md", "**/*.markdown", "**/*.doc", "**/*.docm", "**/*.docx", "**/*.dot", "**/*.dotx", "**/*.odf", "**/*.odg", "**/*.odp", "**/*.ods", "**/*.odt", "**/*.otf", "**/*.pdf", "**/*.pps", "**/*.ppsx", "**/*.ppt", "**/*.pptm", "**/*.pptx", "**/*.toml", "**/*.ttf", "**/*.txt", "**/*.xls", "**/*.xlsb", "**/*.xlsm", "**/*.xlsx", "**/*.xlt", "**/*.xltx", "**/.dockerignore", "**/.eslintignore", "**/.gcloudignore", "**/.git-blame-ignore-revs", "**/.gitattributes", "**/.gitignore", "**/.helmignore", "**/.ignore", "**/.npmignore", "**/.node-version", "**/.prettierignore", "**/.python-version", "**/.stylelintignore", "**/.yarnrc", "**/.yarnrc.yml", "**/*.yaml", "**/*.yml", "**/CODEOWNERS", "**/.venv/**", "**/venv/**", "**/__pycache__/**"]
+business_keywords = ["api", "domain", "model", "repository", "router", "service"]
+risk_keywords = ["access_token", "api_key", "credential", "password", "private_key", "secret", "token"]
+max_lines_per_file = 600
+redact = true
+page_count = 60
+lines_per_page = 50
+font_path = ""
+
+[review]
+include = []
+exclude = []
