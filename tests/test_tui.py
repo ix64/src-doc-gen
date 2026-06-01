@@ -29,6 +29,7 @@ def test_tui_displays_status_and_reason_in_chinese() -> None:
 
 def test_tui_displays_known_review_reason_in_chinese() -> None:
     assert display_reason("unknown source language") == "未识别源码语言"
+    assert display_reason("generated file marker") == "文件头包含生成标记"
 
 
 def test_tui_displays_non_source_language_labels_in_chinese() -> None:

@@ -27,6 +27,7 @@ REASON_LABELS = {
     "binary or unreadable text file": "二进制或无法读取的文本文件",
     "comment stripping needs review": "注释剥离需复核",
     "eligible source file": "可纳入源码文件",
+    "generated file marker": "文件头包含生成标记",
     MANUAL_EXCLUDE_REASON: "手动排除",
     MANUAL_INCLUDE_REASON: "手动纳入",
     "no non-comment source lines": "无非注释源码行",
