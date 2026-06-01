@@ -9,6 +9,7 @@ from srcdocgen.tui import (
     display_path,
     display_reason,
     display_status,
+    _invalidate_data_table_render_cache,
     is_preview_column,
     is_toggle_status_column,
     PREVIEW_KEY_BINDINGS,
@@ -186,6 +187,23 @@ def test_tui_header_label_highlights_selected_and_sorted_columns() -> None:
     assert selected_sorted.style == SELECTED_HEADER_STYLE
     assert plain.plain == "状态  "
     assert plain.style == ""
+
+
+def test_tui_header_refresh_invalidates_render_cache() -> None:
+    class FakeDataTable:
+        def __init__(self) -> None:
+            self._update_count = 4
+            self.cleared = False
+
+        def _clear_caches(self) -> None:
+            self.cleared = True
+
+    table = FakeDataTable()
+
+    _invalidate_data_table_render_cache(table)
+
+    assert table._update_count == 5
+    assert table.cleared is True
 
 
 def test_tui_path_column_opens_preview() -> None:

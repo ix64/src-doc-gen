@@ -201,6 +201,15 @@ def column_key_at(index: int) -> str:
     return TABLE_COLUMNS[clamp_column_index(index)][0]
 
 
+def _invalidate_data_table_render_cache(table: object) -> None:
+    update_count = getattr(table, "_update_count", None)
+    if isinstance(update_count, int):
+        setattr(table, "_update_count", update_count + 1)
+    clear_caches = getattr(table, "_clear_caches", None)
+    if callable(clear_caches):
+        clear_caches()
+
+
 def is_preview_column(column: str | None) -> bool:
     return column == "path"
 
@@ -610,7 +619,8 @@ def run_tui(repo: Path, out_dir: Path, config: AppConfig) -> None:
                     self.sort_column,
                     self.sort_reverse,
                 )
-                table.refresh_column(index)
+            _invalidate_data_table_render_cache(table)
+            table.refresh()
 
         def _current_candidate(self) -> FileCandidate | None:
             table = self.query_one("#files", DataTable)
