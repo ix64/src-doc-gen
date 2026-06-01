@@ -1,5 +1,5 @@
 [project]
-name = "src-doc-gen"
+name = "srcdocgen"
 version = "0.1.0"
 description = "Generate software copyright source-code materials from Git repositories."
 readme = "README.md"
@@ -26,3 +26,12 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["srcdocgen"]
+
+[tool.hatch.build.targets.sdist]
+only-include = [
+    "docs",
+    "LICENSE",
+    "pyproject.toml",
+    "README.md",
+    "srcdocgen",
+]

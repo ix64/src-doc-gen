@@ -1,4 +1,4 @@
-# src-doc-gen
+# srcdocgen
 
 软著源代码材料生成器。第一版提供可安装的 Python CLI/TUI 骨架，从 Git 仓库扫描被跟踪源码，剥离注释和空行，按模板给出文件纳入建议，并导出：
 
@@ -11,6 +11,7 @@
 完整使用流程见 [使用指南](docs/USER_GUIDE.md)。
 
 ```bash
+pipx run srcdocgen --help
 uv run srcdocgen --help
 uv run srcdocgen init-config --repo ./project --template python --software-name "示例系统" --software-version "V1.0"
 uv run srcdocgen --repo ./project
