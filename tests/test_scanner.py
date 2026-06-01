@@ -134,3 +134,24 @@ def test_scan_repository_recognizes_toml_as_excluded_config_file(
     assert candidate.language == "config-file"
     assert candidate.status == "excluded"
     assert candidate.reason == "matched exclude glob: **/*.toml"
+
+
+def test_scan_repository_excludes_runtime_version_files(tmp_path: Path) -> None:
+    subprocess.run(["git", "init"], cwd=tmp_path, check=True, capture_output=True)
+    (tmp_path / ".python-version").write_text("3.12\n", encoding="utf-8")
+    (tmp_path / ".node-version").write_text("22\n", encoding="utf-8")
+    subprocess.run(
+        ["git", "add", ".python-version", ".node-version"],
+        cwd=tmp_path,
+        check=True,
+        capture_output=True,
+    )
+
+    result = scan_repository(tmp_path, config_for_template("generic"))
+    by_path = {candidate.path: candidate for candidate in result.candidates}
+
+    assert by_path[".python-version"].language == "runtime-version-file"
+    assert by_path[".python-version"].status == "excluded"
+    assert by_path[".python-version"].reason == "matched exclude glob: **/.python-version"
+    assert by_path[".node-version"].language == "runtime-version-file"
+    assert by_path[".node-version"].status == "excluded"

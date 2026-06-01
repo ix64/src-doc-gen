@@ -14,3 +14,8 @@ def test_language_for_ignore_rule_files() -> None:
 
 def test_language_for_toml_config_files() -> None:
     assert language_for_path("pyproject.toml") == "config-file"
+
+
+def test_language_for_runtime_version_files() -> None:
+    assert language_for_path(".python-version") == "runtime-version-file"
+    assert language_for_path(".node-version") == "runtime-version-file"
