@@ -6,6 +6,7 @@ from srcdocgen.tui import (
     display_path,
     display_reason,
     display_status,
+    is_preview_column,
     preview_lexer,
     preview_syntax,
     preview_text,
@@ -152,6 +153,12 @@ def test_tui_sort_state_toggles_current_column_direction() -> None:
     assert sort_label(None, False) == "排序=默认"
     assert sort_label("business", True) == "排序=业务分 ↓"
     assert sort_label("path", False) == "排序=文件路径 ↑"
+
+
+def test_tui_path_column_opens_preview() -> None:
+    assert is_preview_column("path") is True
+    assert is_preview_column("language") is False
+    assert is_preview_column(None) is False
 
 
 def test_set_candidate_review_status_can_include_excluded_source() -> None:

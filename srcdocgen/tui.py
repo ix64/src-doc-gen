@@ -154,6 +154,10 @@ def sort_label(column: str | None, reverse: bool) -> str:
     return f"排序={SORT_COLUMN_LABELS.get(column, column)} {direction}"
 
 
+def is_preview_column(column: str | None) -> bool:
+    return column == "path"
+
+
 def sort_candidates(
     candidates: list[FileCandidate],
     column: str | None,
@@ -358,7 +362,7 @@ def run_tui(repo: Path, out_dir: Path, config: AppConfig) -> None:
             if candidate is None:
                 self._set_summary("没有可预览的文件")
                 return
-            self.push_screen(CodePreviewScreen(candidate))
+            self._open_preview(candidate)
 
         def action_sort_current_column(self) -> None:
             column = self._current_column_key()
@@ -370,6 +374,18 @@ def run_tui(repo: Path, out_dir: Path, config: AppConfig) -> None:
             event: DataTable.HeaderSelected,
         ) -> None:
             self._sort_by_column(event.column_key.value, event.column_index)
+
+        def on_data_table_cell_selected(self, event: DataTable.CellSelected) -> None:
+            if not is_preview_column(event.cell_key.column_key.value):
+                return
+            candidate = self.candidates_by_path.get(event.cell_key.row_key.value)
+            if candidate is None:
+                self._set_summary("没有可预览的文件")
+                return
+            self._open_preview(candidate)
+
+        def _open_preview(self, candidate: FileCandidate) -> None:
+            self.push_screen(CodePreviewScreen(candidate))
 
         def _sort_by_column(
             self,
