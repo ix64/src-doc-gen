@@ -11,7 +11,10 @@ from srcdocgen.tui import (
     preview_text,
     preview_title,
     set_candidate_review_status,
+    sort_candidates,
+    sort_label,
     sync_review_rule,
+    toggle_sort_state,
 )
 
 
@@ -89,6 +92,66 @@ def test_tui_code_preview_handles_empty_files() -> None:
 
     assert preview_lexer(candidate.language) == "text"
     assert preview_text(candidate) == "文件没有可预览的源码行。"
+
+
+def test_tui_sorts_candidates_by_default_and_selected_column() -> None:
+    candidates = [
+        FileCandidate(
+            path="b.py",
+            language="python",
+            status="excluded",
+            reason="manual exclude from config",
+            original_line_count=10,
+            filtered_line_count=10,
+            business_score=20,
+            risk_score=1,
+        ),
+        FileCandidate(
+            path="a.py",
+            language="python",
+            status="included",
+            reason="eligible source file",
+            original_line_count=3,
+            filtered_line_count=3,
+            business_score=5,
+            risk_score=0,
+        ),
+        FileCandidate(
+            path="c.py",
+            language="python",
+            status="included",
+            reason="eligible source file",
+            original_line_count=30,
+            filtered_line_count=30,
+            business_score=10,
+            risk_score=5,
+        ),
+    ]
+
+    assert [item.path for item in sort_candidates(candidates, None, False)] == [
+        "c.py",
+        "a.py",
+        "b.py",
+    ]
+    assert [item.path for item in sort_candidates(candidates, "lines", True)] == [
+        "c.py",
+        "b.py",
+        "a.py",
+    ]
+    assert [item.path for item in sort_candidates(candidates, "path", False)] == [
+        "a.py",
+        "b.py",
+        "c.py",
+    ]
+
+
+def test_tui_sort_state_toggles_current_column_direction() -> None:
+    assert toggle_sort_state(None, False, "business") == ("business", True)
+    assert toggle_sort_state("business", True, "business") == ("business", False)
+    assert toggle_sort_state("business", False, "path") == ("path", False)
+    assert sort_label(None, False) == "排序=默认"
+    assert sort_label("business", True) == "排序=业务分 ↓"
+    assert sort_label("path", False) == "排序=文件路径 ↑"
 
 
 def test_set_candidate_review_status_can_include_excluded_source() -> None:

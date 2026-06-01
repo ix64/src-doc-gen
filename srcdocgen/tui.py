@@ -65,6 +65,23 @@ PREVIEW_LEXER_ALIASES = {
     "unknown": "text",
 }
 
+SORT_COLUMN_LABELS = {
+    "path": "文件路径",
+    "language": "语言",
+    "lines": "过滤后行数",
+    "business": "业务分",
+    "risk": "风险分",
+    "status": "状态",
+    "reason": "原因",
+}
+
+DESC_FIRST_SORT_COLUMNS = {"lines", "business", "risk"}
+STATUS_SORT_ORDER = {
+    "included": 0,
+    "needs-review": 1,
+    "excluded": 2,
+}
+
 
 def display_status(candidate: FileCandidate) -> str:
     return STATUS_LABELS.get(candidate.status, candidate.status)
@@ -114,6 +131,67 @@ def preview_syntax(candidate: FileCandidate) -> Syntax:
         word_wrap=False,
         tab_size=4,
     )
+
+
+def default_sort_reverse(column: str) -> bool:
+    return column in DESC_FIRST_SORT_COLUMNS
+
+
+def toggle_sort_state(
+    current_column: str | None,
+    current_reverse: bool,
+    selected_column: str,
+) -> tuple[str, bool]:
+    if selected_column == current_column:
+        return selected_column, not current_reverse
+    return selected_column, default_sort_reverse(selected_column)
+
+
+def sort_label(column: str | None, reverse: bool) -> str:
+    if column is None:
+        return "排序=默认"
+    direction = "↓" if reverse else "↑"
+    return f"排序={SORT_COLUMN_LABELS.get(column, column)} {direction}"
+
+
+def sort_candidates(
+    candidates: list[FileCandidate],
+    column: str | None,
+    reverse: bool,
+) -> list[FileCandidate]:
+    if column is None:
+        return sorted(
+            candidates,
+            key=lambda item: (
+                item.status != "included",
+                -item.business_score,
+                item.path.lower(),
+            ),
+        )
+    by_path = sorted(candidates, key=lambda item: item.path.lower())
+    return sorted(
+        by_path,
+        key=lambda item: _candidate_sort_value(item, column),
+        reverse=reverse,
+    )
+
+
+def _candidate_sort_value(candidate: FileCandidate, column: str) -> object:
+    if column == "path":
+        return candidate.path.lower()
+    if column == "language":
+        return display_language(candidate.language).lower()
+    if column == "lines":
+        return candidate.filtered_line_count
+    if column == "business":
+        return candidate.business_score
+    if column == "risk":
+        return candidate.risk_score
+    if column == "status":
+        return STATUS_SORT_ORDER.get(candidate.status, len(STATUS_SORT_ORDER))
+    if column == "reason":
+        return display_reason(candidate.reason).lower()
+    return candidate.path.lower()
 
 
 def set_candidate_review_status(candidate: FileCandidate, status: ReviewStatus) -> None:
@@ -215,6 +293,7 @@ def run_tui(repo: Path, out_dir: Path, config: AppConfig) -> None:
             ("g", "generate", "生成"),
             ("p", "preview", "预览"),
             ("r", "refresh", "刷新"),
+            ("s", "sort_current_column", "排序"),
             ("q", "quit", "退出"),
         ]
 
@@ -228,10 +307,13 @@ def run_tui(repo: Path, out_dir: Path, config: AppConfig) -> None:
             self.title = "软著源码材料生成器"
             self.scan: ScanResult | None = None
             self.candidates_by_path: dict[str, FileCandidate] = {}
+            self.sort_column: str | None = None
+            self.sort_reverse = False
             self._load_scan()
 
         def action_refresh(self) -> None:
-            self._load_scan()
+            selected = self._current_candidate()
+            self._load_scan(selected.path if selected else None)
 
         def action_toggle_status(self) -> None:
             candidate = self._current_candidate()
@@ -278,10 +360,28 @@ def run_tui(repo: Path, out_dir: Path, config: AppConfig) -> None:
                 return
             self.push_screen(CodePreviewScreen(candidate))
 
-        def _load_scan(self) -> None:
+        def action_sort_current_column(self) -> None:
+            column = self._current_column_key()
+            if column is None or column not in SORT_COLUMN_LABELS:
+                self._set_summary("当前列不支持排序")
+                return
+            selected = self._current_candidate()
+            selected_column = self.query_one("#files", DataTable).cursor_column
+            self.sort_column, self.sort_reverse = toggle_sort_state(
+                self.sort_column,
+                self.sort_reverse,
+                column,
+            )
+            self._render_table(
+                selected.path if selected else None,
+                selected_column,
+            )
+            self._update_summary()
+
+        def _load_scan(self, selected_path: str | None = None) -> None:
             table = self.query_one("#files", DataTable)
             table.clear(columns=True)
-            table.cursor_type = "row"
+            table.cursor_type = "cell"
             table.add_column("文件路径", key="path")
             table.add_column("语言", key="language")
             table.add_column("过滤后行数", key="lines")
@@ -300,10 +400,26 @@ def run_tui(repo: Path, out_dir: Path, config: AppConfig) -> None:
             self.candidates_by_path = {
                 candidate.path: candidate for candidate in scan.candidates
             }
+            self._render_table(selected_path)
+            self._update_summary()
 
-            for candidate in sorted(
-                scan.candidates,
-                key=lambda item: (item.status != "included", -item.business_score, item.path),
+        def _render_table(
+            self,
+            selected_path: str | None = None,
+            selected_column: int | None = None,
+        ) -> None:
+            if self.scan is None:
+                return
+            table = self.query_one("#files", DataTable)
+            column = (
+                selected_column
+                if selected_column is not None
+                else min(table.cursor_column, max(len(table.columns) - 1, 0))
+            )
+            table.clear(columns=False)
+            selected_row = 0
+            for row_index, candidate in enumerate(
+                sort_candidates(self.scan.candidates, self.sort_column, self.sort_reverse)
             ):
                 table.add_row(
                     display_path(candidate.path),
@@ -315,7 +431,14 @@ def run_tui(repo: Path, out_dir: Path, config: AppConfig) -> None:
                     display_reason(candidate.reason),
                     key=candidate.path,
                 )
-            self._update_summary()
+                if candidate.path == selected_path:
+                    selected_row = row_index
+            if table.row_count:
+                table.move_cursor(
+                    row=selected_row,
+                    column=min(column, max(len(table.columns) - 1, 0)),
+                    scroll=True,
+                )
 
         def _current_candidate(self) -> FileCandidate | None:
             table = self.query_one("#files", DataTable)
@@ -354,6 +477,7 @@ def run_tui(repo: Path, out_dir: Path, config: AppConfig) -> None:
                 display_reason(candidate.reason),
                 update_width=True,
             )
+            self._render_table(candidate.path)
             self._update_summary(
                 f"{candidate.path} -> {display_status(candidate)}，已保存到 {DEFAULT_CONFIG_FILE}"
             )
@@ -373,7 +497,8 @@ def run_tui(repo: Path, out_dir: Path, config: AppConfig) -> None:
             )
             summary = (
                 f"{self.scan.repo} | 模板={config.template} | 已纳入={included} "
-                f"待复核={needs_review} 已排除={excluded}"
+                f"待复核={needs_review} 已排除={excluded} | "
+                f"{sort_label(self.sort_column, self.sort_reverse)}"
             )
             if message:
                 summary = f"{summary} | {message}"
@@ -381,6 +506,13 @@ def run_tui(repo: Path, out_dir: Path, config: AppConfig) -> None:
 
         def _set_summary(self, message: str) -> None:
             self.query_one("#summary", Static).update(message)
+
+        def _current_column_key(self) -> str | None:
+            table = self.query_one("#files", DataTable)
+            if not table.columns:
+                return None
+            index = min(max(table.cursor_column, 0), len(table.ordered_columns) - 1)
+            return table.ordered_columns[index].key.value
 
     ReviewApp().run()
 
