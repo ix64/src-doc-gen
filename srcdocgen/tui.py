@@ -75,13 +75,14 @@ MAIN_KEY_BINDINGS = (
     ("escape", "quit", "退出", False),
     ("space", "toggle_status", "切换", False),
     ("enter", "preview", "预览", False),
+    ("c", "configure_metadata", "配置", False),
     ("g", "generate", "生成", False),
     ("r", "refresh", "刷新", False),
     ("s", "sort_current_column", "排序", False),
     ("left", "select_previous_column", "上一列", True),
     ("right", "select_next_column", "下一列", True),
 )
-FOOTER_KEY_ORDER = ("escape", "space", "enter", "g", "r", "s", "left", "right")
+FOOTER_KEY_ORDER = ("escape", "space", "enter", "c", "g", "r", "s", "left", "right")
 FOOTER_KEY_ORDER_INDEX = {key: index for index, key in enumerate(FOOTER_KEY_ORDER)}
 
 TABLE_COLUMNS = (
@@ -304,7 +305,7 @@ def set_software_metadata(config: AppConfig, name: str, version: str) -> None:
     name = name.strip()
     version = version.strip()
     if not name or not version:
-        raise ValueError("软件名称和版本号不能为空")
+        raise ValueError("系统名称和版本号不能为空")
     config.software_name = name
     config.software_version = version
 
@@ -479,6 +480,7 @@ def run_tui(repo: Path, out_dir: Path, config: AppConfig) -> None:
         BINDINGS = [
             Binding("enter", "save_metadata", "保存", priority=True),
             ("ctrl+s", "save_metadata", "保存"),
+            Binding("escape", "cancel_metadata", "取消", priority=True),
             Binding("tab", "focus_next", "下一项", show=False),
             Binding("shift+tab", "focus_previous", "上一项", show=False),
         ]
@@ -488,22 +490,27 @@ def run_tui(repo: Path, out_dir: Path, config: AppConfig) -> None:
             config: AppConfig,
             config_path: Path,
             on_saved: Callable[[], None],
+            required: bool,
         ) -> None:
             super().__init__()
             self.config = config
             self.config_path = config_path
             self.on_saved = on_saved
+            self.required = required
 
         def compose(self) -> ComposeResult:
+            buttons = [Button("保存", id="metadata-save", variant="primary")]
+            if not self.required:
+                buttons.append(Button("取消", id="metadata-cancel"))
             yield Container(
-                Static("填写软件信息", id="metadata-title", markup=False),
-                Static("软件名称", classes="metadata-label", markup=False),
+                Static("配置系统信息", id="metadata-title", markup=False),
+                Static("系统名称", classes="metadata-label", markup=False),
                 Input(value=self.config.software_name, id="software-name"),
                 Static("版本号", classes="metadata-label", markup=False),
                 Input(value=self.config.software_version, id="software-version"),
                 Static("", id="metadata-error", markup=False),
                 Horizontal(
-                    Button("保存", id="metadata-save", variant="primary"),
+                    *buttons,
                     id="metadata-actions",
                 ),
                 id="metadata-dialog",
@@ -520,12 +527,22 @@ def run_tui(repo: Path, out_dir: Path, config: AppConfig) -> None:
         def on_button_pressed(self, event: Button.Pressed) -> None:
             if event.button.id == "metadata-save":
                 self._save_metadata()
+            elif event.button.id == "metadata-cancel":
+                self.action_cancel_metadata()
 
         def on_input_submitted(self, _event: Input.Submitted) -> None:
             self._save_metadata()
 
         def action_save_metadata(self) -> None:
             self._save_metadata()
+
+        def action_cancel_metadata(self) -> None:
+            if self.required:
+                self.query_one("#metadata-error", Static).update(
+                    "请填写系统名称和版本号"
+                )
+                return
+            self.dismiss()
 
         def action_focus_next(self) -> None:
             self.focus_next()
@@ -642,10 +659,21 @@ def run_tui(repo: Path, out_dir: Path, config: AppConfig) -> None:
                         config,
                         repo / DEFAULT_CONFIG_FILE,
                         self._load_scan,
+                        required=True,
                     )
                 )
                 return
             self._load_scan()
+
+        def action_configure_metadata(self) -> None:
+            self.push_screen(
+                SoftwareMetadataScreen(
+                    config,
+                    repo / DEFAULT_CONFIG_FILE,
+                    self._metadata_saved,
+                    required=False,
+                )
+            )
 
         def action_select_previous_column(self) -> None:
             self._select_column_index(
@@ -697,6 +725,9 @@ def run_tui(repo: Path, out_dir: Path, config: AppConfig) -> None:
                 result.selection.warning,
             )
             self.push_screen(MessageDialogScreen("导出成功", message))
+
+        def _metadata_saved(self) -> None:
+            self._update_summary(f"系统信息已保存到 {DEFAULT_CONFIG_FILE}")
 
         def action_preview(self) -> None:
             candidate = self._current_candidate()

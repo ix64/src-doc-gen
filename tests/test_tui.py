@@ -237,8 +237,10 @@ def test_tui_key_bindings_keep_primary_actions_first() -> None:
     )
     assert main_keys.index("left") > main_keys.index("s")
     assert main_keys.index("right") > main_keys.index("s")
+    assert main_keys.index("c") < main_keys.index("g")
     assert "p" not in main_keys
     assert main_priorities["enter"] is False
+    assert main_priorities["c"] is False
     assert preview_keys == ["escape", "space"]
     assert set(preview_keys).isdisjoint({"g", "p", "r", "s"})
 
@@ -319,7 +321,7 @@ def test_set_software_metadata_trims_and_rejects_empty_values() -> None:
     try:
         set_software_metadata(config, "", "V1.1")
     except ValueError as error:
-        assert str(error) == "软件名称和版本号不能为空"
+        assert str(error) == "系统名称和版本号不能为空"
     else:
         raise AssertionError("expected ValueError")
 
