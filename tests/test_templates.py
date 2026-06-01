@@ -1,0 +1,12 @@
+from srcdocgen.templates import language_for_path, normalize_path
+
+
+def test_normalize_path_preserves_leading_dot_in_filename() -> None:
+    assert normalize_path("./.gitignore") == ".gitignore"
+    assert normalize_path(".dockerignore") == ".dockerignore"
+
+
+def test_language_for_ignore_rule_files() -> None:
+    assert language_for_path(".gitignore") == "ignore-rules"
+    assert language_for_path(".dockerignore") == "ignore-rules"
+    assert language_for_path("docs/README.md") == "markdown"

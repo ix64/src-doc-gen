@@ -45,6 +45,20 @@ COMMON_EXCLUDE_GLOBS: tuple[str, ...] = (
     "**/*.map",
     "**/*.md",
     "**/*.markdown",
+    "**/.dockerignore",
+    "**/.eslintignore",
+    "**/.gcloudignore",
+    "**/.git-blame-ignore-revs",
+    "**/.gitattributes",
+    "**/.gitignore",
+    "**/.helmignore",
+    "**/.ignore",
+    "**/.npmignore",
+    "**/.prettierignore",
+    "**/.stylelintignore",
+    "**/.yarnrc",
+    "**/.yarnrc.yml",
+    "**/CODEOWNERS",
     "**/package-lock.json",
     "**/pnpm-lock.yaml",
     "**/yarn.lock",
@@ -81,6 +95,23 @@ LANGUAGE_BY_EXTENSION: dict[str, str] = {
     ".ts": "typescript",
     ".tsx": "tsx",
     ".vue": "vue",
+}
+
+LANGUAGE_BY_FILENAME: dict[str, str] = {
+    ".dockerignore": "ignore-rules",
+    ".eslintignore": "ignore-rules",
+    ".gcloudignore": "ignore-rules",
+    ".git-blame-ignore-revs": "ignore-rules",
+    ".gitattributes": "git-attributes",
+    ".gitignore": "ignore-rules",
+    ".helmignore": "ignore-rules",
+    ".ignore": "ignore-rules",
+    ".npmignore": "ignore-rules",
+    ".prettierignore": "ignore-rules",
+    ".stylelintignore": "ignore-rules",
+    ".yarnrc": "package-manager-rules",
+    ".yarnrc.yml": "package-manager-rules",
+    "CODEOWNERS": "repository-rules",
 }
 
 
@@ -182,7 +213,10 @@ TEMPLATES: dict[str, Template] = {
 
 
 def normalize_path(path: str) -> str:
-    return path.replace("\\", "/").lstrip("./")
+    normalized = path.replace("\\", "/")
+    while normalized.startswith("./"):
+        normalized = normalized[2:]
+    return normalized.lstrip("/")
 
 
 def matches_any(path: str, patterns: list[str] | tuple[str, ...]) -> str | None:
@@ -202,5 +236,8 @@ def matches_any(path: str, patterns: list[str] | tuple[str, ...]) -> str | None:
 
 
 def language_for_path(path: str) -> str:
+    name = PurePosixPath(path).name
+    if name in LANGUAGE_BY_FILENAME:
+        return LANGUAGE_BY_FILENAME[name]
     suffix = PurePosixPath(path).suffix.lower()
     return LANGUAGE_BY_EXTENSION.get(suffix, "unknown")

@@ -80,3 +80,33 @@ def test_scan_repository_recognizes_markdown_as_excluded_document(
     assert candidate.status == "excluded"
     assert candidate.reason == "matched exclude glob: **/*.md"
     assert candidate.filtered_line_count == 2
+
+
+def test_scan_repository_recognizes_dot_rule_files_without_dropping_dot(
+    tmp_path: Path,
+) -> None:
+    subprocess.run(["git", "init"], cwd=tmp_path, check=True, capture_output=True)
+    (tmp_path / ".gitignore").write_text(
+        "__pycache__/\n*.pyc\n",
+        encoding="utf-8",
+    )
+    (tmp_path / ".dockerignore").write_text(
+        ".venv/\ndist/\n",
+        encoding="utf-8",
+    )
+    subprocess.run(
+        ["git", "add", ".gitignore", ".dockerignore"],
+        cwd=tmp_path,
+        check=True,
+        capture_output=True,
+    )
+
+    result = scan_repository(tmp_path, config_for_template("generic"))
+    by_path = {candidate.path: candidate for candidate in result.candidates}
+
+    assert set(by_path) == {".dockerignore", ".gitignore"}
+    assert by_path[".gitignore"].language == "ignore-rules"
+    assert by_path[".gitignore"].status == "excluded"
+    assert by_path[".gitignore"].reason == "matched exclude glob: **/.gitignore"
+    assert by_path[".dockerignore"].language == "ignore-rules"
+    assert by_path[".dockerignore"].status == "excluded"
