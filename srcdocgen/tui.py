@@ -147,13 +147,13 @@ def preview_title(candidate: FileCandidate) -> str:
     )
 
 
-def preview_syntax(candidate: FileCandidate) -> Syntax:
+def preview_syntax(candidate: FileCandidate, tab_width: int = 4) -> Syntax:
     return Syntax(
         preview_text(candidate),
         preview_lexer(candidate.language),
         line_numbers=True,
         word_wrap=False,
-        tab_size=4,
+        tab_size=tab_width,
         background_color=PREVIEW_BACKGROUND,
     )
 
@@ -420,13 +420,14 @@ def run_tui(repo: Path, out_dir: Path, config: AppConfig) -> None:
         ) -> None:
             super().__init__()
             self.candidate = candidate
+            self.tab_width = config.tab_width
             self.on_toggle_status = on_toggle_status
 
         def compose(self) -> ComposeResult:
             yield Static(preview_title(self.candidate), id="preview-title", markup=False)
             yield ScrollableContainer(
                 Static(
-                    preview_syntax(self.candidate),
+                    preview_syntax(self.candidate, self.tab_width),
                     id="preview-content",
                     markup=False,
                 ),

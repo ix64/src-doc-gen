@@ -102,7 +102,7 @@ def _write_pdf(
         pdf.setFont(font_name, font_size)
         for row_index, line in enumerate(page_lines, start=1):
             global_line = page_index * config.lines_per_page + row_index
-            rendered = f"{global_line:04d} {line.text}"
+            rendered = _format_pdf_source_line(global_line, line.text, config.tab_width)
             pdf.drawString(margin_x, y, _fit_text(rendered, font_name, font_size, max_width))
             y -= line_height
         pdf.showPage()
@@ -176,6 +176,10 @@ def _draw_pdf_header(
     )
     pdf.setLineWidth(0.5)
     pdf.line(margin_x, rule_y, page_width - margin_x, rule_y)
+
+
+def _format_pdf_source_line(line_number: int, text: str, tab_width: int) -> str:
+    return f"{line_number:04d} {text.expandtabs(tab_width)}"
 
 
 def _set_docx_header(section: object, config: AppConfig, label: str) -> None:

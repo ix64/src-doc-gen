@@ -25,6 +25,7 @@ class AppConfig:
     redact: bool = True
     page_count: int = 60
     lines_per_page: int = 50
+    tab_width: int = 4
     font_path: str | None = None
     review_include_paths: list[str] = field(default_factory=list)
     review_exclude_paths: list[str] = field(default_factory=list)
@@ -42,6 +43,7 @@ class AppConfig:
             "redact": self.redact,
             "page_count": self.page_count,
             "lines_per_page": self.lines_per_page,
+            "tab_width": self.tab_width,
             "font_path": self.font_path,
             "review": {
                 "include": self.review_include_paths,
@@ -89,7 +91,7 @@ def load_config(
     )
     config.risk_keywords = _merge_lists(config.risk_keywords, data.get("risk_keywords"))
 
-    for field_name in ("max_lines_per_file", "page_count", "lines_per_page"):
+    for field_name in ("max_lines_per_file", "page_count", "lines_per_page", "tab_width"):
         if field_name in data:
             setattr(config, field_name, int(data[field_name]))
     if "redact" in data:
@@ -142,6 +144,7 @@ def dump_config_toml(config: AppConfig) -> str:
         f"redact = {_toml_bool(config.redact)}",
         f"page_count = {config.page_count}",
         f"lines_per_page = {config.lines_per_page}",
+        f"tab_width = {config.tab_width}",
         f"font_path = {_toml_optional_string(config.font_path)}",
         "",
         "[review]",

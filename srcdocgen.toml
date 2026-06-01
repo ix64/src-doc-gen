@@ -9,6 +9,7 @@ max_lines_per_file = 600
 redact = true
 page_count = 60
 lines_per_page = 50
+tab_width = 4
 font_path = ""
 
 [review]

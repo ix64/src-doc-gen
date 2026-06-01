@@ -7,6 +7,7 @@ from srcdocgen.config import AppConfig
 from srcdocgen.export import (
     _compact_line_ranges,
     _draw_pdf_header,
+    _format_pdf_source_line,
     _page_label,
     generate_documents,
     generate_documents_from_scan,
@@ -145,6 +146,14 @@ def test_pdf_header_uses_metadata_page_number_and_rule() -> None:
     assert pdf.right_text_calls == [(559, 814, "2 / 3")]
     assert pdf.line_width_calls == [0.5]
     assert pdf.line_calls == [(36, 800, 559, 800)]
+
+
+def test_pdf_source_line_expands_tabs_before_line_number_prefix() -> None:
+    assert _format_pdf_source_line(1, "\treturn value", tab_width=4) == (
+        "0001     return value"
+    )
+    assert _format_pdf_source_line(2, "a\tb\tc", tab_width=2) == "0002 a b c"
+    assert "\t" not in _format_pdf_source_line(3, "call(\targ)", tab_width=4)
 
 
 def test_generate_documents_from_scan_respects_modified_status(tmp_path: Path) -> None:

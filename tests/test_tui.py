@@ -95,7 +95,11 @@ def test_tui_builds_code_preview_text_and_title() -> None:
     assert syntax.code == "export const title = 'ok';\nexport default Page;"
     assert syntax.line_numbers is True
     assert syntax.word_wrap is False
+    assert syntax.tab_size == 4
     assert syntax.background_color == PREVIEW_BACKGROUND
+
+    custom_syntax = preview_syntax(candidate, tab_width=2)
+    assert custom_syntax.tab_size == 2
 
 
 def test_tui_code_preview_handles_empty_files() -> None:
