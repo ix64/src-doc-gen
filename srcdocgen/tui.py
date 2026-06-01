@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from .config import AppConfig
+from .config import DEFAULT_CONFIG_FILE, AppConfig, save_config
 from .errors import SrcDocGenError
 from .export import generate_documents_from_scan
 from .models import (
@@ -57,6 +57,25 @@ def set_candidate_review_status(candidate: FileCandidate, status: ReviewStatus) 
         return
     candidate.status = "needs-review"
     candidate.reason = "comment stripping needs review"
+
+
+def sync_review_rule(config: AppConfig, path: str, status: ReviewStatus) -> None:
+    if status == "included":
+        _add_unique(config.review_include_paths, path)
+        _remove_value(config.review_exclude_paths, path)
+    elif status == "excluded":
+        _add_unique(config.review_exclude_paths, path)
+        _remove_value(config.review_include_paths, path)
+
+
+def _add_unique(values: list[str], value: str) -> None:
+    if value not in values:
+        values.append(value)
+
+
+def _remove_value(values: list[str], value: str) -> None:
+    while value in values:
+        values.remove(value)
 
 
 def run_tui(repo: Path, out_dir: Path, config: AppConfig) -> None:
@@ -193,6 +212,15 @@ def run_tui(repo: Path, out_dir: Path, config: AppConfig) -> None:
             except ValueError as error:
                 self._set_summary(f"修改失败：{error}")
                 return
+            sync_review_rule(config, candidate.path, status)
+            if self.scan is None:
+                self._set_summary("尚未完成扫描，无法保存配置")
+                return
+            try:
+                save_config(self.scan.repo / DEFAULT_CONFIG_FILE, config)
+            except OSError as error:
+                self._set_summary(f"保存配置失败：{error}")
+                return
 
             table = self.query_one("#files", DataTable)
             table.update_cell(candidate.path, "status", display_status(candidate))
@@ -202,7 +230,9 @@ def run_tui(repo: Path, out_dir: Path, config: AppConfig) -> None:
                 display_reason(candidate.reason),
                 update_width=True,
             )
-            self._update_summary(f"{candidate.path} -> {display_status(candidate)}")
+            self._update_summary(
+                f"{candidate.path} -> {display_status(candidate)}，已保存到 {DEFAULT_CONFIG_FILE}"
+            )
 
         def _update_summary(self, message: str | None = None) -> None:
             if self.scan is None:

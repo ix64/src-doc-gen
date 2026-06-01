@@ -1,5 +1,11 @@
 from srcdocgen.models import FileCandidate
-from srcdocgen.tui import display_reason, display_status, set_candidate_review_status
+from srcdocgen.config import AppConfig
+from srcdocgen.tui import (
+    display_reason,
+    display_status,
+    set_candidate_review_status,
+    sync_review_rule,
+)
 
 
 def test_tui_displays_status_and_reason_in_chinese() -> None:
@@ -60,3 +66,16 @@ def test_set_candidate_review_status_rejects_files_without_lines() -> None:
         assert str(error) == "文件没有可用源码行，无法纳入"
     else:
         raise AssertionError("expected ValueError")
+
+
+def test_sync_review_rule_moves_paths_between_include_and_exclude() -> None:
+    config = AppConfig(
+        review_include_paths=["src/app.py"],
+        review_exclude_paths=["README.md"],
+    )
+
+    sync_review_rule(config, "README.md", "included")
+    sync_review_rule(config, "src/app.py", "excluded")
+
+    assert config.review_include_paths == ["README.md"]
+    assert config.review_exclude_paths == ["src/app.py"]
