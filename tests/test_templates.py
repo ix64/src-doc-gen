@@ -19,3 +19,10 @@ def test_language_for_toml_config_files() -> None:
 def test_language_for_runtime_version_files() -> None:
     assert language_for_path(".python-version") == "runtime-version-file"
     assert language_for_path(".node-version") == "runtime-version-file"
+
+
+def test_language_for_non_source_file_types() -> None:
+    assert language_for_path("notes.txt") == "plain-text"
+    assert language_for_path("package.json") == "data-file"
+    assert language_for_path("font.ttf") == "binary"
+    assert language_for_path("font.otf") == "binary"

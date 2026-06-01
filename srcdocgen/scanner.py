@@ -51,7 +51,11 @@ def _inspect_file(root: Path, relative_path: str, config: AppConfig) -> FileCand
             path=normalized_path,
             language=language,
             status="excluded",
-            reason="binary or unreadable text file",
+            reason=(
+                f"matched exclude glob: {excluded_by}"
+                if excluded_by
+                else "binary or unreadable text file"
+            ),
             original_line_count=0,
             filtered_line_count=0,
             business_score=0,

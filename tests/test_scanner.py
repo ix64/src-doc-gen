@@ -137,6 +137,38 @@ def test_scan_repository_recognizes_toml_as_excluded_config_file(
     assert candidate.reason == "matched exclude glob: **/*.toml"
 
 
+def test_scan_repository_excludes_plain_text_data_and_font_files(
+    tmp_path: Path,
+) -> None:
+    subprocess.run(["git", "init"], cwd=tmp_path, check=True, capture_output=True)
+    (tmp_path / "notes.txt").write_text("plain text\n", encoding="utf-8")
+    (tmp_path / "data.json").write_text('{"ok": true}\n', encoding="utf-8")
+    (tmp_path / "font.ttf").write_bytes(b"\0binary")
+    (tmp_path / "font.otf").write_bytes(b"\0binary")
+    subprocess.run(
+        ["git", "add", "notes.txt", "data.json", "font.ttf", "font.otf"],
+        cwd=tmp_path,
+        check=True,
+        capture_output=True,
+    )
+
+    result = scan_repository(tmp_path, config_for_template("generic"))
+    by_path = {candidate.path: candidate for candidate in result.candidates}
+
+    assert by_path["notes.txt"].language == "plain-text"
+    assert by_path["notes.txt"].status == "excluded"
+    assert by_path["notes.txt"].reason == "matched exclude glob: **/*.txt"
+    assert by_path["data.json"].language == "data-file"
+    assert by_path["data.json"].status == "excluded"
+    assert by_path["data.json"].reason == "matched exclude glob: **/*.json"
+    assert by_path["font.ttf"].language == "binary"
+    assert by_path["font.ttf"].status == "excluded"
+    assert by_path["font.ttf"].reason == "matched exclude glob: **/*.ttf"
+    assert by_path["font.otf"].language == "binary"
+    assert by_path["font.otf"].status == "excluded"
+    assert by_path["font.otf"].reason == "matched exclude glob: **/*.otf"
+
+
 def test_scan_repository_excludes_runtime_version_files(tmp_path: Path) -> None:
     subprocess.run(["git", "init"], cwd=tmp_path, check=True, capture_output=True)
     (tmp_path / ".python-version").write_text("3.12\n", encoding="utf-8")
