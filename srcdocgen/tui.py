@@ -2,6 +2,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from pygments.lexers import get_lexer_by_name
+from pygments.util import ClassNotFound
+from rich.syntax import Syntax
 from rich.text import Text
 
 from .config import DEFAULT_CONFIG_FILE, AppConfig, save_config
@@ -49,33 +52,17 @@ LANGUAGE_LABELS = {
     "unknown": "未知",
 }
 
-TEXT_AREA_LANGUAGES = {
-    "bash",
-    "css",
-    "go",
-    "html",
-    "java",
-    "javascript",
-    "json",
-    "markdown",
-    "python",
-    "rust",
-    "sql",
-    "toml",
-    "xml",
-    "yaml",
-}
-
-PREVIEW_LANGUAGE_ALIASES = {
+PREVIEW_LEXER_ALIASES = {
+    "binary": "text",
     "config-file": "toml",
     "data-file": "json",
-    "jsx": "javascript",
-    "less": "css",
-    "sass": "css",
-    "scss": "css",
-    "tsx": "javascript",
-    "typescript": "javascript",
-    "vue": "html",
+    "git-attributes": "text",
+    "ignore-rules": "text",
+    "lock-file": "text",
+    "package-manager-rules": "text",
+    "plain-text": "text",
+    "repository-rules": "text",
+    "unknown": "text",
 }
 
 
@@ -97,11 +84,13 @@ def display_reason(reason: str) -> str:
     return REASON_LABELS.get(reason, reason)
 
 
-def preview_language(language: str) -> str | None:
-    resolved = PREVIEW_LANGUAGE_ALIASES.get(language, language)
-    if resolved in TEXT_AREA_LANGUAGES:
-        return resolved
-    return None
+def preview_lexer(language: str) -> str:
+    resolved = PREVIEW_LEXER_ALIASES.get(language, language)
+    try:
+        get_lexer_by_name(resolved)
+    except ClassNotFound:
+        return "text"
+    return resolved
 
 
 def preview_text(candidate: FileCandidate) -> str:
@@ -114,6 +103,16 @@ def preview_title(candidate: FileCandidate) -> str:
     return (
         f"预览过滤后源码 | {candidate.path} | "
         f"{display_language(candidate.language)} | {display_status(candidate)}"
+    )
+
+
+def preview_syntax(candidate: FileCandidate) -> Syntax:
+    return Syntax(
+        preview_text(candidate),
+        preview_lexer(candidate.language),
+        line_numbers=True,
+        word_wrap=False,
+        tab_size=4,
     )
 
 
@@ -154,8 +153,9 @@ def _remove_value(values: list[str], value: str) -> None:
 
 def run_tui(repo: Path, out_dir: Path, config: AppConfig) -> None:
     from textual.app import App, ComposeResult
+    from textual.containers import ScrollableContainer
     from textual.screen import Screen
-    from textual.widgets import DataTable, Footer, Header, Static, TextArea
+    from textual.widgets import DataTable, Footer, Header, Static
 
     class CodePreviewScreen(Screen[None]):
         CSS = """
@@ -164,6 +164,9 @@ def run_tui(repo: Path, out_dir: Path, config: AppConfig) -> None:
         }
         #preview-code {
             height: 1fr;
+        }
+        #preview-content {
+            width: auto;
         }
         """
 
@@ -178,18 +181,19 @@ def run_tui(repo: Path, out_dir: Path, config: AppConfig) -> None:
 
         def compose(self) -> ComposeResult:
             yield Static(preview_title(self.candidate), id="preview-title", markup=False)
-            yield TextArea(
-                preview_text(self.candidate),
-                language=preview_language(self.candidate.language),
-                read_only=True,
-                show_cursor=False,
-                show_line_numbers=True,
+            yield ScrollableContainer(
+                Static(
+                    preview_syntax(self.candidate),
+                    id="preview-content",
+                    markup=False,
+                ),
                 id="preview-code",
+                can_focus=True,
             )
             yield Footer()
 
         def on_mount(self) -> None:
-            self.query_one("#preview-code", TextArea).focus()
+            self.query_one("#preview-code", ScrollableContainer).focus()
 
         def action_close_preview(self) -> None:
             self.dismiss()

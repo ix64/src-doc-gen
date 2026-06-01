@@ -6,7 +6,8 @@ from srcdocgen.tui import (
     display_path,
     display_reason,
     display_status,
-    preview_language,
+    preview_lexer,
+    preview_syntax,
     preview_text,
     preview_title,
     set_candidate_review_status,
@@ -62,12 +63,16 @@ def test_tui_builds_code_preview_text_and_title() -> None:
         lines=["export const title = 'ok';", "export default Page;"],
     )
 
-    assert preview_language(candidate.language) == "javascript"
+    assert preview_lexer(candidate.language) == "tsx"
     assert preview_text(candidate) == "export const title = 'ok';\nexport default Page;"
     assert preview_title(candidate) == (
         "预览过滤后源码 | app/(console)/zones/[zoneId]/publishing/page.tsx | "
         "tsx | 已纳入"
     )
+    syntax = preview_syntax(candidate)
+    assert syntax.code == "export const title = 'ok';\nexport default Page;"
+    assert syntax.line_numbers is True
+    assert syntax.word_wrap is False
 
 
 def test_tui_code_preview_handles_empty_files() -> None:
@@ -82,7 +87,7 @@ def test_tui_code_preview_handles_empty_files() -> None:
         risk_score=0,
     )
 
-    assert preview_language(candidate.language) is None
+    assert preview_lexer(candidate.language) == "text"
     assert preview_text(candidate) == "文件没有可预览的源码行。"
 
 
