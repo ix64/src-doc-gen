@@ -100,6 +100,9 @@ def _inspect_file(root: Path, relative_path: str, config: AppConfig) -> FileCand
     elif generated_reason:
         status = "excluded"
         reason = generated_reason
+    elif language == "binary":
+        status = "excluded"
+        reason = "binary file type"
     elif language == "unknown":
         status = "needs-review"
         reason = "unknown source language"

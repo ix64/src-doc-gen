@@ -7,7 +7,6 @@ requires-python = ">=3.12"
 dependencies = [
     "pygments>=2.19.0",
     "python-docx>=1.1.2",
-    "pyyaml>=6.0.2",
     "reportlab>=4.2.5",
     "textual>=1.0.0",
 ]

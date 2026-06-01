@@ -7,7 +7,6 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 
-import yaml
 from docx import Document
 from docx.enum.section import WD_SECTION
 from docx.enum.text import WD_TAB_ALIGNMENT
@@ -21,7 +20,7 @@ from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen import canvas
 
 from .config import AppConfig
-from .models import ScanResult, SelectionResult, SourceLine
+from .models import FileCandidate, ScanResult, SelectionResult, SourceLine
 from .scanner import scan_repository
 from .selection import select_lines
 
@@ -32,7 +31,6 @@ class GenerationResult:
     pdf_path: Path
     docx_path: Path
     manifest_path: Path
-    selection_path: Path
     scan: ScanResult
     selection: SelectionResult
 
@@ -53,11 +51,9 @@ def generate_documents_from_scan(
     pdf_path = out_dir / "source-code.pdf"
     docx_path = out_dir / "source-code.docx"
     manifest_path = out_dir / "manifest.json"
-    selection_path = out_dir / "selection.yml"
 
     _write_pdf(pdf_path, selection.lines, config, selection.output_page_count)
     _write_docx(docx_path, selection.lines, config, selection.output_page_count)
-    _write_selection(selection_path, scan)
     _write_manifest(manifest_path, scan, selection, config, pdf_path, docx_path)
 
     return GenerationResult(
@@ -65,7 +61,6 @@ def generate_documents_from_scan(
         pdf_path=pdf_path,
         docx_path=docx_path,
         manifest_path=manifest_path,
-        selection_path=selection_path,
         scan=scan,
         selection=selection,
     )
@@ -218,17 +213,33 @@ def _set_docx_paragraph_bottom_border(paragraph: object) -> None:
     bottom.set(qn("w:color"), "auto")
 
 
-def _write_selection(path: Path, scan: ScanResult) -> None:
-    data = {
-        "repo": str(scan.repo),
-        "commit": scan.commit,
-        "dirty": scan.dirty,
-        "files": [candidate.manifest_entry() for candidate in scan.candidates],
-    }
-    path.write_text(
-        yaml.safe_dump(data, sort_keys=False, allow_unicode=True),
-        encoding="utf-8",
-    )
+def _file_audit_entry(candidate: FileCandidate) -> dict[str, object]:
+    entry = candidate.manifest_entry()
+    entry.pop("line_map")
+    entry["line_ranges"] = _compact_line_ranges(candidate.line_map)
+    return entry
+
+
+def _compact_line_ranges(line_numbers: list[int]) -> list[str]:
+    if not line_numbers:
+        return []
+
+    ranges: list[str] = []
+    start = previous = line_numbers[0]
+    for line_number in line_numbers[1:]:
+        if line_number == previous + 1:
+            previous = line_number
+            continue
+        ranges.append(_format_line_range(start, previous))
+        start = previous = line_number
+    ranges.append(_format_line_range(start, previous))
+    return ranges
+
+
+def _format_line_range(start: int, end: int) -> str:
+    if start == end:
+        return str(start)
+    return f"{start}-{end}"
 
 
 def _write_manifest(
@@ -256,7 +267,7 @@ def _write_manifest(
             "back": sum(1 for line in selection.lines if line.segment == "back"),
             "all": sum(1 for line in selection.lines if line.segment == "all"),
         },
-        "files": [candidate.manifest_entry() for candidate in scan.candidates],
+        "files": [_file_audit_entry(candidate) for candidate in scan.candidates],
         "artifacts": {
             "source-code.pdf": _sha256(pdf_path),
             "source-code.docx": _sha256(docx_path),

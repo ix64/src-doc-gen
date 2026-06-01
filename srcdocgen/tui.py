@@ -28,6 +28,7 @@ STATUS_LABELS = {
 }
 
 REASON_LABELS = {
+    "binary file type": "二进制文件类型",
     "binary or unreadable text file": "二进制或无法读取的文本文件",
     "comment stripping needs review": "注释剥离需复核",
     "eligible source file": "可纳入源码文件",

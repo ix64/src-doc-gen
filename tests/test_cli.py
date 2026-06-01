@@ -102,7 +102,6 @@ def test_generate_defaults_repo_to_current_directory(tmp_path: Path, monkeypatch
             pdf_path=out_dir / "source-code.pdf",
             docx_path=out_dir / "source-code.docx",
             manifest_path=out_dir / "manifest.json",
-            selection_path=out_dir / "selection.yml",
             selection=SimpleNamespace(warning=None),
         )
 

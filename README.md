@@ -5,7 +5,6 @@
 - `source-code.pdf`
 - `source-code.docx`
 - `manifest.json`
-- `selection.yml`
 
 ## 安装与运行
 

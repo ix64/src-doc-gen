@@ -12,8 +12,10 @@ def test_language_for_ignore_rule_files() -> None:
     assert language_for_path("docs/README.md") == "markdown"
 
 
-def test_language_for_toml_config_files() -> None:
+def test_language_for_config_files() -> None:
     assert language_for_path("pyproject.toml") == "config-file"
+    assert language_for_path("compose.yml") == "config-file"
+    assert language_for_path("workflow.yaml") == "config-file"
 
 
 def test_language_for_lock_files() -> None:
@@ -29,6 +31,13 @@ def test_language_for_non_source_file_types() -> None:
     assert language_for_path("package.json") == "data-file"
     assert language_for_path("font.ttf") == "binary"
     assert language_for_path("font.otf") == "binary"
+    assert language_for_path("docs/source-code.doc") == "binary"
+    assert language_for_path("docs/source-code.docx") == "binary"
+    assert language_for_path("docs/slides.ppt") == "binary"
+    assert language_for_path("docs/slides.pptx") == "binary"
+    assert language_for_path("docs/report.pdf") == "binary"
+    assert language_for_path("docs/sheet.xls") == "binary"
+    assert language_for_path("docs/sheet.xlsx") == "binary"
 
 
 def test_language_for_stylesheet_files() -> None:

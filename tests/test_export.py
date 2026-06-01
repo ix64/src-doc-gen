@@ -3,10 +3,9 @@ import subprocess
 from pathlib import Path
 from zipfile import ZipFile
 
-import yaml
-
 from srcdocgen.config import AppConfig
 from srcdocgen.export import (
+    _compact_line_ranges,
     _draw_pdf_header,
     _page_label,
     generate_documents,
@@ -36,15 +35,25 @@ def test_generate_documents_writes_all_artifacts(tmp_path: Path) -> None:
     assert result.pdf_path.exists()
     assert result.docx_path.exists()
     assert result.manifest_path.exists()
-    assert result.selection_path.exists()
+    assert not (out_dir / "selection.yml").exists()
 
     manifest = json.loads(result.manifest_path.read_text(encoding="utf-8"))
-    selection = yaml.safe_load(result.selection_path.read_text(encoding="utf-8"))
 
     assert manifest["line_count"] == 10
     assert manifest["artifacts"]["source-code.pdf"]
     assert manifest["artifacts"]["source-code.docx"]
-    assert selection["files"][0]["selected_line_count"] == 10
+    assert manifest["files"][0]["line_ranges"] == ["1-14"]
+    assert "line_map" not in manifest["files"][0]
+
+
+def test_compact_line_ranges_uses_ranges_for_consecutive_numbers() -> None:
+    assert _compact_line_ranges([]) == []
+    assert _compact_line_ranges([3]) == ["3"]
+    assert _compact_line_ranges([1, 2, 3, 7, 9, 10, 11]) == [
+        "1-3",
+        "7",
+        "9-11",
+    ]
 
 
 def test_generated_documents_include_header_metadata_and_page_numbers(

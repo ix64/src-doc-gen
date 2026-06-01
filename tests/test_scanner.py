@@ -115,28 +115,36 @@ def test_scan_repository_recognizes_dot_rule_files_without_dropping_dot(
     assert by_path[".dockerignore"].status == "excluded"
 
 
-def test_scan_repository_recognizes_toml_as_excluded_config_file(
+def test_scan_repository_recognizes_config_files_as_excluded(
     tmp_path: Path,
 ) -> None:
     subprocess.run(["git", "init"], cwd=tmp_path, check=True, capture_output=True)
-    (tmp_path / "pyproject.toml").write_text(
-        "[project]\nname = \"demo\"\n",
-        encoding="utf-8",
-    )
+    files = {
+        "pyproject.toml": "[project]\nname = \"demo\"\n",
+        "compose.yml": "services: {}\n",
+        "workflow.yaml": "name: ci\n",
+    }
+    for relative_path, content in files.items():
+        (tmp_path / relative_path).write_text(content, encoding="utf-8")
     subprocess.run(
-        ["git", "add", "pyproject.toml"],
+        ["git", "add", *files],
         cwd=tmp_path,
         check=True,
         capture_output=True,
     )
 
     result = scan_repository(tmp_path, config_for_template("generic"))
-    candidate = result.candidates[0]
+    by_path = {candidate.path: candidate for candidate in result.candidates}
 
-    assert candidate.path == "pyproject.toml"
-    assert candidate.language == "config-file"
-    assert candidate.status == "excluded"
-    assert candidate.reason == "matched exclude glob: **/*.toml"
+    assert by_path["pyproject.toml"].language == "config-file"
+    assert by_path["pyproject.toml"].status == "excluded"
+    assert by_path["pyproject.toml"].reason == "matched exclude glob: **/*.toml"
+    assert by_path["compose.yml"].language == "config-file"
+    assert by_path["compose.yml"].status == "excluded"
+    assert by_path["compose.yml"].reason == "matched exclude glob: **/*.yml"
+    assert by_path["workflow.yaml"].language == "config-file"
+    assert by_path["workflow.yaml"].status == "excluded"
+    assert by_path["workflow.yaml"].reason == "matched exclude glob: **/*.yaml"
 
 
 def test_scan_repository_recognizes_stylesheet_files(tmp_path: Path) -> None:
@@ -202,6 +210,65 @@ def test_scan_repository_excludes_plain_text_data_and_font_files(
     assert by_path["font.otf"].language == "binary"
     assert by_path["font.otf"].status == "excluded"
     assert by_path["font.otf"].reason == "matched exclude glob: **/*.otf"
+
+
+def test_scan_repository_excludes_document_binary_file_types(
+    tmp_path: Path,
+) -> None:
+    subprocess.run(["git", "init"], cwd=tmp_path, check=True, capture_output=True)
+    files = {
+        "source-code.doc": b"\0doc",
+        "source-code.docx": b"PK\0docx",
+        "slides.ppt": b"\0ppt",
+        "slides.pptx": b"PK\0pptx",
+        "report.pdf": b"%PDF-1.7\0",
+        "sheet.xls": b"\0xls",
+        "sheet.xlsx": b"PK\0xlsx",
+    }
+    for relative_path, content in files.items():
+        (tmp_path / relative_path).write_bytes(content)
+    subprocess.run(
+        ["git", "add", *files],
+        cwd=tmp_path,
+        check=True,
+        capture_output=True,
+    )
+
+    result = scan_repository(tmp_path, config_for_template("generic"))
+    by_path = {candidate.path: candidate for candidate in result.candidates}
+
+    for relative_path in files:
+        assert by_path[relative_path].language == "binary"
+        assert by_path[relative_path].status == "excluded"
+    assert by_path["source-code.doc"].reason == "matched exclude glob: **/*.doc"
+    assert by_path["source-code.docx"].reason == "matched exclude glob: **/*.docx"
+    assert by_path["slides.ppt"].reason == "matched exclude glob: **/*.ppt"
+    assert by_path["slides.pptx"].reason == "matched exclude glob: **/*.pptx"
+    assert by_path["report.pdf"].reason == "matched exclude glob: **/*.pdf"
+    assert by_path["sheet.xls"].reason == "matched exclude glob: **/*.xls"
+    assert by_path["sheet.xlsx"].reason == "matched exclude glob: **/*.xlsx"
+
+
+def test_scan_repository_excludes_binary_language_without_matching_glob(
+    tmp_path: Path,
+) -> None:
+    subprocess.run(["git", "init"], cwd=tmp_path, check=True, capture_output=True)
+    (tmp_path / "report.pdf").write_bytes(b"%PDF-1.7\nreadable header\n")
+    subprocess.run(
+        ["git", "add", "report.pdf"],
+        cwd=tmp_path,
+        check=True,
+        capture_output=True,
+    )
+    config = config_for_template("generic")
+    config.exclude_globs = []
+
+    result = scan_repository(tmp_path, config)
+    candidate = result.candidates[0]
+
+    assert candidate.language == "binary"
+    assert candidate.status == "excluded"
+    assert candidate.reason == "binary file type"
 
 
 def test_scan_repository_excludes_lock_files(tmp_path: Path) -> None:
