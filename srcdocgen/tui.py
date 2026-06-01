@@ -68,8 +68,18 @@ PREVIEW_LEXER_ALIASES = {
 
 PREVIEW_BACKGROUND = "#272822"
 PREVIEW_KEY_BINDINGS = (
-    ("space", "toggle_status", "切换"),
     ("escape", "close_preview", "退出"),
+    ("space", "toggle_status", "切换"),
+)
+MAIN_KEY_BINDINGS = (
+    ("escape", "quit", "退出", False),
+    ("space", "toggle_status", "切换", False),
+    ("left", "select_previous_column", "上一列", True),
+    ("right", "select_next_column", "下一列", True),
+    ("g", "generate", "生成", False),
+    ("p", "preview", "预览", False),
+    ("r", "refresh", "刷新", False),
+    ("s", "sort_current_column", "排序", False),
 )
 
 TABLE_COLUMNS = (
@@ -388,14 +398,10 @@ def run_tui(repo: Path, out_dir: Path, config: AppConfig) -> None:
         """
 
         BINDINGS = [
-            Binding("left", "select_previous_column", "上一列", priority=True),
-            Binding("right", "select_next_column", "下一列", priority=True),
-            ("space", "toggle_status", "切换"),
-            ("g", "generate", "生成"),
-            ("p", "preview", "预览"),
-            ("r", "refresh", "刷新"),
-            ("s", "sort_current_column", "排序"),
-            ("escape", "quit", "退出"),
+            Binding(key, action, label, priority=True)
+            if priority
+            else (key, action, label)
+            for key, action, label, priority in MAIN_KEY_BINDINGS
         ]
 
         def compose(self) -> ComposeResult:

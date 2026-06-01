@@ -12,6 +12,7 @@ from srcdocgen.tui import (
     _invalidate_data_table_render_cache,
     is_preview_column,
     is_toggle_status_column,
+    MAIN_KEY_BINDINGS,
     PREVIEW_KEY_BINDINGS,
     PREVIEW_BACKGROUND,
     move_column_selection,
@@ -214,11 +215,13 @@ def test_tui_status_column_toggles_status() -> None:
     assert is_toggle_status_column(None) is False
 
 
-def test_tui_preview_key_bindings_only_expose_preview_actions() -> None:
-    binding_keys = {key for key, _action, _label in PREVIEW_KEY_BINDINGS}
+def test_tui_key_bindings_put_escape_and_space_first() -> None:
+    main_keys = [key for key, _action, _label, _priority in MAIN_KEY_BINDINGS]
+    preview_keys = [key for key, _action, _label in PREVIEW_KEY_BINDINGS]
 
-    assert binding_keys == {"space", "escape"}
-    assert binding_keys.isdisjoint({"g", "p", "r", "s"})
+    assert main_keys[:2] == ["escape", "space"]
+    assert preview_keys == ["escape", "space"]
+    assert set(preview_keys).isdisjoint({"g", "p", "r", "s"})
 
 
 def test_set_candidate_review_status_can_include_excluded_source() -> None:
