@@ -13,7 +13,7 @@ from .tui import run_tui
 
 def main(argv: list[str] | None = None) -> int:
     parser = _build_parser()
-    args = parser.parse_args(argv)
+    args = parser.parse_args(_default_to_tui(argv))
 
     try:
         if args.command == "init-config":
@@ -26,8 +26,19 @@ def main(argv: list[str] | None = None) -> int:
         print(f"srcdocgen: {error}", file=sys.stderr)
         return 2
 
-    parser.print_help()
-    return 1
+    return _cmd_tui(args)
+
+
+def _default_to_tui(argv: list[str] | None) -> list[str] | None:
+    if argv is None:
+        argv = sys.argv[1:]
+    if not argv:
+        return ["tui"]
+    if argv[0] in {"-h", "--help"}:
+        return argv
+    if argv[0].startswith("-"):
+        return ["tui", *argv]
+    return argv
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -35,7 +46,7 @@ def _build_parser() -> argparse.ArgumentParser:
         prog="srcdocgen",
         description="Generate software copyright source-code materials from Git repositories.",
     )
-    subparsers = parser.add_subparsers(dest="command", required=True)
+    subparsers = parser.add_subparsers(dest="command")
 
     init_config = subparsers.add_parser("init-config", help="write a srcdocgen.toml file")
     init_config.add_argument("--repo", type=Path, default=Path("."))
@@ -44,6 +55,8 @@ def _build_parser() -> argparse.ArgumentParser:
         choices=sorted(TEMPLATES),
         default="generic",
     )
+    init_config.add_argument("--software-name", required=True)
+    init_config.add_argument("--software-version", required=True)
     init_config.add_argument("--output", type=Path)
 
     generate = subparsers.add_parser("generate", help="generate PDF, DOCX and manifest")
@@ -53,7 +66,7 @@ def _build_parser() -> argparse.ArgumentParser:
     generate.add_argument("--out-dir", type=Path, default=Path("softdoc"))
 
     tui = subparsers.add_parser("tui", help="open the terminal review UI")
-    tui.add_argument("--repo", type=Path, required=True)
+    tui.add_argument("--repo", type=Path, default=Path("."))
     tui.add_argument("--template", choices=sorted(TEMPLATES))
     tui.add_argument("--config", type=Path)
     tui.add_argument("--out-dir", type=Path, default=Path("softdoc"))
@@ -64,7 +77,12 @@ def _build_parser() -> argparse.ArgumentParser:
 def _cmd_init_config(args: argparse.Namespace) -> int:
     repo = args.repo.resolve()
     config_path = args.output or repo / DEFAULT_CONFIG_FILE
-    save_default_config(config_path, args.template)
+    save_default_config(
+        config_path,
+        args.template,
+        args.software_name,
+        args.software_version,
+    )
     print(f"wrote {config_path}")
     return 0
 

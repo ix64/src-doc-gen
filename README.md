@@ -13,9 +13,9 @@
 
 ```bash
 uv run srcdocgen --help
-uv run srcdocgen init-config --repo ./project --template python
+uv run srcdocgen init-config --repo ./project --template python --software-name "示例系统" --software-version "V1.0"
+uv run srcdocgen --repo ./project
 uv run srcdocgen generate --repo ./project --template python --out-dir ./softdoc
-uv run srcdocgen tui --repo ./project
 ```
 
 默认配置文件是目标仓库根目录下的 `srcdocgen.toml`。

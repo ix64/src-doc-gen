@@ -105,11 +105,18 @@ def load_config(
     return config
 
 
-def save_default_config(path: Path, template_name: str) -> Path:
+def save_default_config(
+    path: Path,
+    template_name: str,
+    software_name: str = "",
+    software_version: str = "",
+) -> Path:
     if template_name not in TEMPLATES:
         choices = ", ".join(sorted(TEMPLATES))
         raise ValueError(f"unknown template '{template_name}', choose one of: {choices}")
     config = config_for_template(template_name)
+    config.software_name = software_name
+    config.software_version = software_version
     path.write_text(
         dump_config_toml(config),
         encoding="utf-8",
