@@ -37,7 +37,7 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
 
-    init_config = subparsers.add_parser("init-config", help="write a srcdocgen.yml file")
+    init_config = subparsers.add_parser("init-config", help="write a srcdocgen.toml file")
     init_config.add_argument("--repo", type=Path, default=Path("."))
     init_config.add_argument(
         "--template",

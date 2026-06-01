@@ -5,12 +5,15 @@ from pathlib import Path
 from .config import AppConfig
 from .errors import SrcDocGenError
 from .export import generate_documents_from_scan
-from .models import FileCandidate, ReviewStatus, ScanResult
+from .models import (
+    MANUAL_EXCLUDE_REASON,
+    MANUAL_INCLUDE_REASON,
+    FileCandidate,
+    ReviewStatus,
+    ScanResult,
+)
 from .scanner import scan_repository
 
-
-MANUAL_INCLUDE_REASON = "manual include from TUI"
-MANUAL_EXCLUDE_REASON = "manual exclude from TUI"
 
 STATUS_LABELS = {
     "included": "已纳入",
@@ -22,8 +25,8 @@ REASON_LABELS = {
     "binary or unreadable text file": "二进制或无法读取的文本文件",
     "comment stripping needs review": "注释剥离需复核",
     "eligible source file": "可纳入源码文件",
-    MANUAL_EXCLUDE_REASON: "TUI 手动排除",
-    MANUAL_INCLUDE_REASON: "TUI 手动纳入",
+    MANUAL_EXCLUDE_REASON: "手动排除",
+    MANUAL_INCLUDE_REASON: "手动纳入",
     "no non-comment source lines": "无非注释源码行",
     "unknown lexer": "未识别词法分析器",
     "unknown source language": "未识别源码语言",

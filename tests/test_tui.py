@@ -39,7 +39,7 @@ def test_set_candidate_review_status_can_include_excluded_source() -> None:
     set_candidate_review_status(candidate, "included")
 
     assert candidate.status == "included"
-    assert display_reason(candidate.reason) == "TUI 手动纳入"
+    assert display_reason(candidate.reason) == "手动纳入"
 
 
 def test_set_candidate_review_status_rejects_files_without_lines() -> None:

@@ -6,7 +6,12 @@ from pathlib import Path
 from .config import AppConfig
 from .errors import RepositoryError
 from .filters import redact_sensitive_lines, strip_comments
-from .models import FileCandidate, ScanResult
+from .models import (
+    MANUAL_EXCLUDE_REASON,
+    MANUAL_INCLUDE_REASON,
+    FileCandidate,
+    ScanResult,
+)
 from .templates import language_for_path, matches_any, normalize_path
 
 
@@ -85,6 +90,13 @@ def _inspect_file(root: Path, relative_path: str, config: AppConfig) -> FileCand
     elif not lines:
         status = "excluded"
         reason = "no non-comment source lines"
+
+    if normalized_path in config.review_exclude_paths:
+        status = "excluded"
+        reason = MANUAL_EXCLUDE_REASON
+    elif normalized_path in config.review_include_paths and lines:
+        status = "included"
+        reason = MANUAL_INCLUDE_REASON
 
     return FileCandidate(
         path=normalized_path,

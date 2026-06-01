@@ -18,7 +18,7 @@ uv run srcdocgen generate --repo ./project --template python --out-dir ./softdoc
 uv run srcdocgen tui --repo ./project
 ```
 
-默认配置文件是目标仓库根目录下的 `srcdocgen.yml`。
+默认配置文件是目标仓库根目录下的 `srcdocgen.toml`。
 
 ## 生成规则
 

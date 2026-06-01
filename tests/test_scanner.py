@@ -2,6 +2,7 @@ import subprocess
 from pathlib import Path
 
 from srcdocgen.config import config_for_template
+from srcdocgen.models import MANUAL_EXCLUDE_REASON, MANUAL_INCLUDE_REASON
 from srcdocgen.scanner import scan_repository
 
 
@@ -155,3 +156,28 @@ def test_scan_repository_excludes_runtime_version_files(tmp_path: Path) -> None:
     assert by_path[".python-version"].reason == "matched exclude glob: **/.python-version"
     assert by_path[".node-version"].language == "runtime-version-file"
     assert by_path[".node-version"].status == "excluded"
+
+
+def test_scan_repository_applies_review_rules_from_config(tmp_path: Path) -> None:
+    subprocess.run(["git", "init"], cwd=tmp_path, check=True, capture_output=True)
+    (tmp_path / "README.md").write_text("# Docs\n", encoding="utf-8")
+    src_dir = tmp_path / "src"
+    src_dir.mkdir()
+    (src_dir / "legacy.py").write_text("def legacy():\n    return True\n", encoding="utf-8")
+    subprocess.run(
+        ["git", "add", "README.md", "src/legacy.py"],
+        cwd=tmp_path,
+        check=True,
+        capture_output=True,
+    )
+    config = config_for_template("generic")
+    config.review_include_paths = ["README.md"]
+    config.review_exclude_paths = ["src/legacy.py"]
+
+    result = scan_repository(tmp_path, config)
+    by_path = {candidate.path: candidate for candidate in result.candidates}
+
+    assert by_path["README.md"].status == "included"
+    assert by_path["README.md"].reason == MANUAL_INCLUDE_REASON
+    assert by_path["src/legacy.py"].status == "excluded"
+    assert by_path["src/legacy.py"].reason == MANUAL_EXCLUDE_REASON

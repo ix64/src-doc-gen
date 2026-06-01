@@ -6,6 +6,8 @@ from typing import Literal
 
 
 ReviewStatus = Literal["included", "excluded", "needs-review"]
+MANUAL_INCLUDE_REASON = "manual include from config"
+MANUAL_EXCLUDE_REASON = "manual exclude from config"
 
 
 @dataclass(slots=True)
