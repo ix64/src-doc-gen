@@ -9,6 +9,8 @@
 
 ## 安装与运行
 
+完整使用流程见 [使用指南](docs/USER_GUIDE.md)。
+
 ```bash
 uv run srcdocgen --help
 uv run srcdocgen init-config --repo ./project --template python
