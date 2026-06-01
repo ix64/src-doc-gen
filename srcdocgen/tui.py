@@ -357,10 +357,10 @@ def run_tui(repo: Path, out_dir: Path, config: AppConfig) -> None:
                 Coordinate(row_index, column_index) if body_cell_clicked else None
             )
 
-            await super()._on_click(event)
-
             if coordinate is None:
                 return
+            # Textual dispatches both this handler and DataTable's base click handler.
+            # Do not call super() here; doing so posts header events twice.
             cell_key = self.coordinate_to_cell_key(coordinate)
             self.post_message(
                 DataTable.CellSelected(
