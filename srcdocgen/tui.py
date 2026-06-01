@@ -72,15 +72,19 @@ PREVIEW_KEY_BINDINGS = (
     ("escape", "close_preview", "退出"),
 )
 
-SORT_COLUMN_LABELS = {
-    "path": "文件路径",
-    "language": "语言",
-    "lines": "过滤后行数",
-    "business": "业务分",
-    "risk": "风险分",
-    "status": "状态",
-    "reason": "原因",
-}
+TABLE_COLUMNS = (
+    ("path", "文件路径"),
+    ("language", "语言"),
+    ("lines", "过滤后行数"),
+    ("business", "业务分"),
+    ("risk", "风险分"),
+    ("status", "状态"),
+    ("reason", "原因"),
+)
+
+SORT_COLUMN_LABELS = dict(TABLE_COLUMNS)
+SELECTED_HEADER_STYLE = "bold underline"
+SORTED_HEADER_STYLE = "bold white on blue"
 
 DESC_FIRST_SORT_COLUMNS = {"lines", "business", "risk"}
 STATUS_SORT_ORDER = {
@@ -160,6 +164,43 @@ def sort_label(column: str | None, reverse: bool) -> str:
         return "排序=默认"
     direction = "↓" if reverse else "↑"
     return f"排序={SORT_COLUMN_LABELS.get(column, column)} {direction}"
+
+
+def column_header_label(
+    column: str,
+    selected_column: str | None,
+    sort_column: str | None,
+    sort_reverse: bool,
+) -> Text:
+    direction = " "
+    style = ""
+    if column == sort_column:
+        direction = "↓" if sort_reverse else "↑"
+        style = SORTED_HEADER_STYLE
+    elif column == selected_column:
+        style = SELECTED_HEADER_STYLE
+    return Text(
+        f"{SORT_COLUMN_LABELS.get(column, column)} {direction}",
+        style=style,
+    )
+
+
+def clamp_column_index(index: int, column_count: int = len(TABLE_COLUMNS)) -> int:
+    if column_count <= 0:
+        return 0
+    return min(max(index, 0), column_count - 1)
+
+
+def move_column_selection(
+    current_index: int,
+    offset: int,
+    column_count: int = len(TABLE_COLUMNS),
+) -> int:
+    return clamp_column_index(current_index + offset, column_count)
+
+
+def column_key_at(index: int) -> str:
+    return TABLE_COLUMNS[clamp_column_index(index)][0]
 
 
 def is_preview_column(column: str | None) -> bool:
@@ -246,10 +287,44 @@ def _remove_value(values: list[str], value: str) -> None:
 
 
 def run_tui(repo: Path, out_dir: Path, config: AppConfig) -> None:
+    from textual import events
     from textual.app import App, ComposeResult
+    from textual.binding import Binding
     from textual.containers import ScrollableContainer
+    from textual.coordinate import Coordinate
     from textual.screen import ModalScreen
     from textual.widgets import DataTable, Footer, Header, Static
+
+    class ReviewDataTable(DataTable):
+        async def _on_click(self, event: events.Click) -> None:
+            meta = event.style.meta
+            row_index = meta.get("row")
+            column_index = meta.get("column")
+            body_cell_clicked = (
+                isinstance(row_index, int)
+                and isinstance(column_index, int)
+                and row_index >= 0
+                and column_index >= 0
+                and self.is_valid_row_index(row_index)
+                and self.is_valid_column_index(column_index)
+            )
+            coordinate = (
+                Coordinate(row_index, column_index) if body_cell_clicked else None
+            )
+
+            await super()._on_click(event)
+
+            if coordinate is None:
+                return
+            cell_key = self.coordinate_to_cell_key(coordinate)
+            self.post_message(
+                DataTable.CellSelected(
+                    self,
+                    self.get_cell_at(coordinate),
+                    coordinate=coordinate,
+                    cell_key=cell_key,
+                )
+            )
 
     class CodePreviewScreen(ModalScreen[None]):
         CSS = """
@@ -313,6 +388,8 @@ def run_tui(repo: Path, out_dir: Path, config: AppConfig) -> None:
         """
 
         BINDINGS = [
+            Binding("left", "select_previous_column", "上一列", priority=True),
+            Binding("right", "select_next_column", "下一列", priority=True),
             ("space", "toggle_status", "切换"),
             ("g", "generate", "生成"),
             ("p", "preview", "预览"),
@@ -324,16 +401,27 @@ def run_tui(repo: Path, out_dir: Path, config: AppConfig) -> None:
         def compose(self) -> ComposeResult:
             yield Header()
             yield Static(id="summary", markup=False)
-            yield DataTable(id="files")
+            yield ReviewDataTable(id="files")
             yield Footer()
 
         def on_mount(self) -> None:
             self.title = "软著源码材料生成器"
             self.scan: ScanResult | None = None
             self.candidates_by_path: dict[str, FileCandidate] = {}
+            self.selected_column_index = 0
             self.sort_column: str | None = None
             self.sort_reverse = False
             self._load_scan()
+
+        def action_select_previous_column(self) -> None:
+            self._select_column_index(
+                move_column_selection(self.selected_column_index, -1)
+            )
+
+        def action_select_next_column(self) -> None:
+            self._select_column_index(
+                move_column_selection(self.selected_column_index, 1)
+            )
 
         def action_refresh(self) -> None:
             selected = self._current_candidate()
@@ -383,8 +471,7 @@ def run_tui(repo: Path, out_dir: Path, config: AppConfig) -> None:
 
         def action_sort_current_column(self) -> None:
             column = self._current_column_key()
-            selected_column = self.query_one("#files", DataTable).cursor_column
-            self._sort_by_column(column, selected_column)
+            self._sort_by_column(column, self.selected_column_index)
 
         def on_data_table_header_selected(
             self,
@@ -393,6 +480,7 @@ def run_tui(repo: Path, out_dir: Path, config: AppConfig) -> None:
             self._sort_by_column(event.column_key.value, event.column_index)
 
         def on_data_table_cell_selected(self, event: DataTable.CellSelected) -> None:
+            self._select_column_index(event.coordinate.column)
             candidate = self.candidates_by_path.get(event.cell_key.row_key.value)
             if candidate is None:
                 self._set_summary("没有可修改的文件")
@@ -423,6 +511,7 @@ def run_tui(repo: Path, out_dir: Path, config: AppConfig) -> None:
                 self._set_summary("当前列不支持排序")
                 return
             selected = self._current_candidate()
+            self.selected_column_index = clamp_column_index(selected_column)
             self.sort_column, self.sort_reverse = toggle_sort_state(
                 self.sort_column,
                 self.sort_reverse,
@@ -437,14 +526,18 @@ def run_tui(repo: Path, out_dir: Path, config: AppConfig) -> None:
         def _load_scan(self, selected_path: str | None = None) -> None:
             table = self.query_one("#files", DataTable)
             table.clear(columns=True)
-            table.cursor_type = "cell"
-            table.add_column("文件路径", key="path")
-            table.add_column("语言", key="language")
-            table.add_column("过滤后行数", key="lines")
-            table.add_column("业务分", key="business")
-            table.add_column("风险分", key="risk")
-            table.add_column("状态", key="status")
-            table.add_column("原因", key="reason")
+            table.cursor_type = "row"
+            selected_column = self._current_column_key()
+            for column, _label in TABLE_COLUMNS:
+                table.add_column(
+                    column_header_label(
+                        column,
+                        selected_column,
+                        self.sort_column,
+                        self.sort_reverse,
+                    ),
+                    key=column,
+                )
             try:
                 scan = scan_repository(repo, config)
             except SrcDocGenError as error:
@@ -468,10 +561,11 @@ def run_tui(repo: Path, out_dir: Path, config: AppConfig) -> None:
                 return
             table = self.query_one("#files", DataTable)
             column = (
-                selected_column
+                clamp_column_index(selected_column)
                 if selected_column is not None
-                else min(table.cursor_column, max(len(table.columns) - 1, 0))
+                else clamp_column_index(self.selected_column_index)
             )
+            self.selected_column_index = column
             table.clear(columns=False)
             selected_row = 0
             for row_index, candidate in enumerate(
@@ -495,6 +589,30 @@ def run_tui(repo: Path, out_dir: Path, config: AppConfig) -> None:
                     column=min(column, max(len(table.columns) - 1, 0)),
                     scroll=True,
                 )
+            self._render_table_headers()
+
+        def _select_column_index(self, selected_column: int) -> None:
+            self.selected_column_index = clamp_column_index(selected_column)
+            table = self.query_one("#files", DataTable)
+            if table.row_count:
+                table.move_cursor(
+                    row=table.cursor_row,
+                    column=self.selected_column_index,
+                    scroll=True,
+                )
+            self._render_table_headers()
+
+        def _render_table_headers(self) -> None:
+            table = self.query_one("#files", DataTable)
+            selected_column = self._current_column_key()
+            for index, column in enumerate(table.ordered_columns):
+                column.label = column_header_label(
+                    column.key.value,
+                    selected_column,
+                    self.sort_column,
+                    self.sort_reverse,
+                )
+                table.refresh_column(index)
 
         def _current_candidate(self) -> FileCandidate | None:
             table = self.query_one("#files", DataTable)
@@ -565,11 +683,9 @@ def run_tui(repo: Path, out_dir: Path, config: AppConfig) -> None:
             self.query_one("#summary", Static).update(message)
 
         def _current_column_key(self) -> str | None:
-            table = self.query_one("#files", DataTable)
-            if not table.columns:
+            if not TABLE_COLUMNS:
                 return None
-            index = min(max(table.cursor_column, 0), len(table.ordered_columns) - 1)
-            return table.ordered_columns[index].key.value
+            return column_key_at(self.selected_column_index)
 
     ReviewApp().run()
 

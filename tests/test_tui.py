@@ -2,6 +2,9 @@ from srcdocgen.models import FileCandidate
 from srcdocgen.config import AppConfig
 from srcdocgen.tui import (
     _cell_plain_text,
+    clamp_column_index,
+    column_header_label,
+    column_key_at,
     display_language,
     display_path,
     display_reason,
@@ -10,10 +13,13 @@ from srcdocgen.tui import (
     is_toggle_status_column,
     PREVIEW_KEY_BINDINGS,
     PREVIEW_BACKGROUND,
+    move_column_selection,
+    SELECTED_HEADER_STYLE,
     preview_lexer,
     preview_syntax,
     preview_text,
     preview_title,
+    SORTED_HEADER_STYLE,
     set_candidate_review_status,
     sort_candidates,
     sort_label,
@@ -157,6 +163,27 @@ def test_tui_sort_state_toggles_current_column_direction() -> None:
     assert sort_label(None, False) == "排序=默认"
     assert sort_label("business", True) == "排序=业务分 ↓"
     assert sort_label("path", False) == "排序=文件路径 ↑"
+
+
+def test_tui_column_selection_is_clamped() -> None:
+    assert clamp_column_index(-1, 3) == 0
+    assert clamp_column_index(5, 3) == 2
+    assert move_column_selection(1, -1, 3) == 0
+    assert move_column_selection(1, 1, 3) == 2
+    assert column_key_at(0) == "path"
+
+
+def test_tui_header_label_highlights_selected_and_sorted_columns() -> None:
+    selected = column_header_label("status", "status", None, False)
+    sorted_header = column_header_label("status", "path", "status", True)
+    plain = column_header_label("status", "path", None, False)
+
+    assert selected.plain == "状态  "
+    assert selected.style == SELECTED_HEADER_STYLE
+    assert sorted_header.plain == "状态 ↓"
+    assert sorted_header.style == SORTED_HEADER_STYLE
+    assert plain.plain == "状态  "
+    assert plain.style == ""
 
 
 def test_tui_path_column_opens_preview() -> None:
