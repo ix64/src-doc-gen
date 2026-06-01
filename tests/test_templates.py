@@ -10,3 +10,7 @@ def test_language_for_ignore_rule_files() -> None:
     assert language_for_path(".gitignore") == "ignore-rules"
     assert language_for_path(".dockerignore") == "ignore-rules"
     assert language_for_path("docs/README.md") == "markdown"
+
+
+def test_language_for_toml_config_files() -> None:
+    assert language_for_path("pyproject.toml") == "config-file"

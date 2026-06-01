@@ -110,3 +110,27 @@ def test_scan_repository_recognizes_dot_rule_files_without_dropping_dot(
     assert by_path[".gitignore"].reason == "matched exclude glob: **/.gitignore"
     assert by_path[".dockerignore"].language == "ignore-rules"
     assert by_path[".dockerignore"].status == "excluded"
+
+
+def test_scan_repository_recognizes_toml_as_excluded_config_file(
+    tmp_path: Path,
+) -> None:
+    subprocess.run(["git", "init"], cwd=tmp_path, check=True, capture_output=True)
+    (tmp_path / "pyproject.toml").write_text(
+        "[project]\nname = \"demo\"\n",
+        encoding="utf-8",
+    )
+    subprocess.run(
+        ["git", "add", "pyproject.toml"],
+        cwd=tmp_path,
+        check=True,
+        capture_output=True,
+    )
+
+    result = scan_repository(tmp_path, config_for_template("generic"))
+    candidate = result.candidates[0]
+
+    assert candidate.path == "pyproject.toml"
+    assert candidate.language == "config-file"
+    assert candidate.status == "excluded"
+    assert candidate.reason == "matched exclude glob: **/*.toml"
