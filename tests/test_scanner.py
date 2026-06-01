@@ -139,6 +139,39 @@ def test_scan_repository_recognizes_toml_as_excluded_config_file(
     assert candidate.reason == "matched exclude glob: **/*.toml"
 
 
+def test_scan_repository_recognizes_stylesheet_files(tmp_path: Path) -> None:
+    subprocess.run(["git", "init"], cwd=tmp_path, check=True, capture_output=True)
+    styles_dir = tmp_path / "styles"
+    styles_dir.mkdir()
+    files = {
+        "styles/app.css": "/* removed */\n.button { color: red; }\n",
+        "styles/app.scss": "// removed\n$primary: red;\n.button { color: $primary; }\n",
+        "styles/app.sass": "// removed\n$primary: red\n.button\n  color: $primary\n",
+        "styles/app.less": "// removed\n@primary: red;\n.button { color: @primary; }\n",
+    }
+    for relative_path, content in files.items():
+        (tmp_path / relative_path).write_text(content, encoding="utf-8")
+    subprocess.run(
+        ["git", "add", *files],
+        cwd=tmp_path,
+        check=True,
+        capture_output=True,
+    )
+
+    result = scan_repository(tmp_path, config_for_template("generic"))
+    by_path = {candidate.path: candidate for candidate in result.candidates}
+
+    assert by_path["styles/app.css"].language == "css"
+    assert by_path["styles/app.css"].status == "included"
+    assert by_path["styles/app.scss"].language == "scss"
+    assert by_path["styles/app.scss"].status == "included"
+    assert by_path["styles/app.sass"].language == "sass"
+    assert by_path["styles/app.sass"].status == "included"
+    assert by_path["styles/app.less"].language == "less"
+    assert by_path["styles/app.less"].status == "included"
+    assert all(candidate.reason != "unknown source language" for candidate in by_path.values())
+
+
 def test_scan_repository_excludes_plain_text_data_and_font_files(
     tmp_path: Path,
 ) -> None:

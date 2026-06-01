@@ -29,3 +29,10 @@ def test_language_for_non_source_file_types() -> None:
     assert language_for_path("package.json") == "data-file"
     assert language_for_path("font.ttf") == "binary"
     assert language_for_path("font.otf") == "binary"
+
+
+def test_language_for_stylesheet_files() -> None:
+    assert language_for_path("styles/app.css") == "css"
+    assert language_for_path("styles/app.scss") == "scss"
+    assert language_for_path("styles/app.sass") == "sass"
+    assert language_for_path("styles/app.less") == "less"
