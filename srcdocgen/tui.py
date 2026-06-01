@@ -206,6 +206,10 @@ def column_key_at(index: int) -> str:
     return TABLE_COLUMNS[clamp_column_index(index)][0]
 
 
+def header_sort_column_key(column_index: int) -> str:
+    return column_key_at(column_index)
+
+
 def footer_key_sort_key(key: str) -> tuple[int, str]:
     return (FOOTER_KEY_ORDER_INDEX.get(key, len(FOOTER_KEY_ORDER)), key)
 
@@ -514,7 +518,10 @@ def run_tui(repo: Path, out_dir: Path, config: AppConfig) -> None:
             self,
             event: DataTable.HeaderSelected,
         ) -> None:
-            self._sort_by_column(event.column_key.value, event.column_index)
+            self._sort_by_column(
+                header_sort_column_key(event.column_index),
+                event.column_index,
+            )
 
         def on_data_table_cell_selected(self, event: DataTable.CellSelected) -> None:
             self._select_column_index(event.coordinate.column)

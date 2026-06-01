@@ -11,6 +11,7 @@ from srcdocgen.tui import (
     display_status,
     footer_key_sort_key,
     FOOTER_KEY_ORDER,
+    header_sort_column_key,
     _invalidate_data_table_render_cache,
     is_preview_column,
     is_toggle_status_column,
@@ -170,6 +171,7 @@ def test_tui_column_selection_is_clamped() -> None:
     assert move_column_selection(1, -1, 3) == 0
     assert move_column_selection(1, 1, 3) == 2
     assert column_key_at(0) == "path"
+    assert header_sort_column_key(5) == "status"
 
 
 def test_tui_header_label_highlights_selected_and_sorted_columns() -> None:
