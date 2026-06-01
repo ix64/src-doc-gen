@@ -7,6 +7,7 @@ from srcdocgen.tui import (
     display_reason,
     display_status,
     is_preview_column,
+    PREVIEW_BACKGROUND,
     preview_lexer,
     preview_syntax,
     preview_text,
@@ -77,6 +78,7 @@ def test_tui_builds_code_preview_text_and_title() -> None:
     assert syntax.code == "export const title = 'ok';\nexport default Page;"
     assert syntax.line_numbers is True
     assert syntax.word_wrap is False
+    assert syntax.background_color == PREVIEW_BACKGROUND
 
 
 def test_tui_code_preview_handles_empty_files() -> None:

@@ -65,6 +65,8 @@ PREVIEW_LEXER_ALIASES = {
     "unknown": "text",
 }
 
+PREVIEW_BACKGROUND = "#272822"
+
 SORT_COLUMN_LABELS = {
     "path": "文件路径",
     "language": "语言",
@@ -130,6 +132,7 @@ def preview_syntax(candidate: FileCandidate) -> Syntax:
         line_numbers=True,
         word_wrap=False,
         tab_size=4,
+        background_color=PREVIEW_BACKGROUND,
     )
 
 
@@ -246,9 +249,11 @@ def run_tui(repo: Path, out_dir: Path, config: AppConfig) -> None:
         }
         #preview-code {
             height: 1fr;
+            background: #272822;
         }
         #preview-content {
             width: auto;
+            background: #272822;
         }
         """
 
