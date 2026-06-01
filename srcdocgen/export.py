@@ -9,7 +9,8 @@ from pathlib import Path
 
 import yaml
 from docx import Document
-from docx.enum.text import WD_BREAK
+from docx.enum.section import WD_SECTION
+from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.shared import Pt
 from reportlab.lib.pagesizes import A4
 from reportlab.pdfbase import pdfmetrics
@@ -94,6 +95,16 @@ def _write_pdf(
             rendered = f"{global_line:04d} {line.text}"
             pdf.drawString(margin_x, y, _fit_text(rendered, font_name, font_size, max_width))
             y -= line_height
+        _draw_pdf_page_number(
+            pdf,
+            page_width,
+            margin_x,
+            margin_bottom,
+            font_name,
+            font_size,
+            page_index,
+            page_count,
+        )
         pdf.showPage()
     pdf.save()
 
@@ -110,6 +121,10 @@ def _write_docx(
     normal_style.font.size = Pt(8)
 
     for page_index in range(page_count):
+        section = document.sections[0]
+        if page_index > 0:
+            section = document.add_section(WD_SECTION.NEW_PAGE)
+        _set_docx_footer(section, _page_label(page_index, page_count))
         for row_index, line in enumerate(_page_slice(lines, config, page_index), start=1):
             global_line = page_index * config.lines_per_page + row_index
             paragraph = document.add_paragraph()
@@ -118,9 +133,41 @@ def _write_docx(
             run = paragraph.add_run(f"{global_line:04d} {line.text}")
             run.font.name = "Courier New"
             run.font.size = Pt(8)
-        if page_index < page_count - 1:
-            document.paragraphs[-1].runs[-1].add_break(WD_BREAK.PAGE)
     document.save(path)
+
+
+def _page_label(page_index: int, page_count: int) -> str:
+    return f"{page_index + 1} / {page_count}"
+
+
+def _draw_pdf_page_number(
+    pdf: canvas.Canvas,
+    page_width: float,
+    margin_x: float,
+    margin_bottom: float,
+    font_name: str,
+    font_size: float,
+    page_index: int,
+    page_count: int,
+) -> None:
+    footer_size = min(8.0, font_size)
+    pdf.setFont(font_name, footer_size)
+    pdf.drawRightString(
+        page_width - margin_x,
+        margin_bottom * 0.45,
+        _page_label(page_index, page_count),
+    )
+
+
+def _set_docx_footer(section: object, label: str) -> None:
+    footer = section.footer
+    footer.is_linked_to_previous = False
+    paragraph = footer.paragraphs[0] if footer.paragraphs else footer.add_paragraph()
+    paragraph.clear()
+    paragraph.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+    run = paragraph.add_run(label)
+    run.font.name = "Courier New"
+    run.font.size = Pt(8)
 
 
 def _write_selection(path: Path, scan: ScanResult) -> None:

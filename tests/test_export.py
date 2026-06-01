@@ -1,11 +1,17 @@
 import json
 import subprocess
 from pathlib import Path
+from zipfile import ZipFile
 
 import yaml
 
 from srcdocgen.config import AppConfig
-from srcdocgen.export import generate_documents, generate_documents_from_scan
+from srcdocgen.export import (
+    _draw_pdf_page_number,
+    _page_label,
+    generate_documents,
+    generate_documents_from_scan,
+)
 from srcdocgen.scanner import scan_repository
 
 
@@ -39,6 +45,62 @@ def test_generate_documents_writes_all_artifacts(tmp_path: Path) -> None:
     assert manifest["artifacts"]["source-code.pdf"]
     assert manifest["artifacts"]["source-code.docx"]
     assert selection["files"][0]["selected_line_count"] == 10
+
+
+def test_generated_documents_include_page_numbers(tmp_path: Path) -> None:
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    subprocess.run(["git", "init"], cwd=repo, check=True, capture_output=True)
+    (repo / "service.py").write_text(
+        "\n".join(f"def service_{index}(): return {index}" for index in range(1, 15)),
+        encoding="utf-8",
+    )
+    subprocess.run(["git", "add", "service.py"], cwd=repo, check=True, capture_output=True)
+
+    result = generate_documents(
+        repo,
+        tmp_path / "out",
+        AppConfig(page_count=2, lines_per_page=5, max_lines_per_file=20),
+    )
+
+    with ZipFile(result.docx_path) as archive:
+        footer_xml = "\n".join(
+            archive.read(name).decode("utf-8")
+            for name in archive.namelist()
+            if name.startswith("word/footer")
+        )
+
+    assert "1 / 2" in footer_xml
+    assert "2 / 2" in footer_xml
+
+
+def test_pdf_page_number_uses_current_total_format() -> None:
+    class FakePdf:
+        def __init__(self) -> None:
+            self.font_calls: list[tuple[str, float]] = []
+            self.text_calls: list[tuple[float, float, str]] = []
+
+        def setFont(self, font_name: str, font_size: float) -> None:
+            self.font_calls.append((font_name, font_size))
+
+        def drawRightString(self, x: float, y: float, text: str) -> None:
+            self.text_calls.append((x, y, text))
+
+    pdf = FakePdf()
+    _draw_pdf_page_number(
+        pdf,
+        page_width=595,
+        margin_x=36,
+        margin_bottom=26,
+        font_name="Courier",
+        font_size=9,
+        page_index=1,
+        page_count=3,
+    )
+
+    assert _page_label(1, 3) == "2 / 3"
+    assert pdf.font_calls == [("Courier", 8.0)]
+    assert pdf.text_calls == [(559, 11.700000000000001, "2 / 3")]
 
 
 def test_generate_documents_from_scan_respects_modified_status(tmp_path: Path) -> None:
