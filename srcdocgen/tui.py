@@ -158,13 +158,6 @@ def toggle_sort_state(
     return selected_column, default_sort_reverse(selected_column)
 
 
-def sort_label(column: str | None, reverse: bool) -> str:
-    if column is None:
-        return "排序=默认"
-    direction = "↓" if reverse else "↑"
-    return f"排序={SORT_COLUMN_LABELS.get(column, column)} {direction}"
-
-
 def column_header_label(
     column: str,
     selected_column: str | None,
@@ -680,8 +673,7 @@ def run_tui(repo: Path, out_dir: Path, config: AppConfig) -> None:
             )
             summary = (
                 f"{self.scan.repo} | 模板={config.template} | 已纳入={included} "
-                f"待复核={needs_review} 已排除={excluded} | "
-                f"{sort_label(self.sort_column, self.sort_reverse)}"
+                f"待复核={needs_review} 已排除={excluded}"
             )
             if message:
                 summary = f"{summary} | {message}"

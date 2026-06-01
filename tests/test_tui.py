@@ -22,7 +22,6 @@ from srcdocgen.tui import (
     preview_title,
     set_candidate_review_status,
     sort_candidates,
-    sort_label,
     sync_review_rule,
     toggle_sort_state,
 )
@@ -160,9 +159,6 @@ def test_tui_sort_state_toggles_current_column_direction() -> None:
     assert toggle_sort_state(None, False, "business") == ("business", True)
     assert toggle_sort_state("business", True, "business") == ("business", False)
     assert toggle_sort_state("business", False, "path") == ("path", False)
-    assert sort_label(None, False) == "排序=默认"
-    assert sort_label("business", True) == "排序=业务分 ↓"
-    assert sort_label("path", False) == "排序=文件路径 ↑"
 
 
 def test_tui_column_selection_is_clamped() -> None:
