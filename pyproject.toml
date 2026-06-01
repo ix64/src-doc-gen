@@ -1,6 +1,6 @@
 [project]
 name = "srcdocgen"
-version = "0.1.0"
+version = "0.1.1"
 description = "Generate software copyright source-code materials from Git repositories."
 readme = "README.md"
 license = { file = "LICENSE" }
