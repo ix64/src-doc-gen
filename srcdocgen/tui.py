@@ -362,11 +362,24 @@ def run_tui(repo: Path, out_dir: Path, config: AppConfig) -> None:
 
         def action_sort_current_column(self) -> None:
             column = self._current_column_key()
+            selected_column = self.query_one("#files", DataTable).cursor_column
+            self._sort_by_column(column, selected_column)
+
+        def on_data_table_header_selected(
+            self,
+            event: DataTable.HeaderSelected,
+        ) -> None:
+            self._sort_by_column(event.column_key.value, event.column_index)
+
+        def _sort_by_column(
+            self,
+            column: str | None,
+            selected_column: int,
+        ) -> None:
             if column is None or column not in SORT_COLUMN_LABELS:
                 self._set_summary("当前列不支持排序")
                 return
             selected = self._current_candidate()
-            selected_column = self.query_one("#files", DataTable).cursor_column
             self.sort_column, self.sort_reverse = toggle_sort_state(
                 self.sort_column,
                 self.sort_reverse,
