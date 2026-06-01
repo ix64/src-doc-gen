@@ -20,6 +20,17 @@ uv run srcdocgen generate --repo ./project --template python --out-dir ./softdoc
 
 默认配置文件是目标仓库根目录下的 `srcdocgen.toml`。
 
+## 发布
+
+项目使用 GitHub Actions 自动发布版本。发布前先更新 `pyproject.toml` 中的 `project.version`，提交并推送到 `main` 后，创建并推送同名版本标签：
+
+```bash
+git tag v0.1.1
+git push origin v0.1.1
+```
+
+推送 `vX.Y.Z` 标签会运行测试、构建 wheel/sdist、发布到 PyPI，并用同一批构建产物创建 GitHub Release。PyPI 发布使用 Trusted Publishing；PyPI 项目需要配置 GitHub publisher：owner `ix64`，repository `srcdocgen`，workflow `release.yml`，environment `pypi`。
+
 ## 生成规则
 
 - 文件列表来自 `git ls-files`，不会修改目标仓库。
