@@ -56,3 +56,27 @@ def test_scan_repository_keeps_lines_for_excluded_source(tmp_path: Path) -> None
     assert candidate.reason == "matched exclude glob: **/tests/**"
     assert candidate.filtered_line_count == 2
     assert candidate.lines == ["def test_service():", "    assert True"]
+
+
+def test_scan_repository_recognizes_markdown_as_excluded_document(
+    tmp_path: Path,
+) -> None:
+    subprocess.run(["git", "init"], cwd=tmp_path, check=True, capture_output=True)
+    (tmp_path / "README.md").write_text(
+        "# Project\n\nThis is documentation.\n",
+        encoding="utf-8",
+    )
+    subprocess.run(
+        ["git", "add", "README.md"],
+        cwd=tmp_path,
+        check=True,
+        capture_output=True,
+    )
+
+    result = scan_repository(tmp_path, config_for_template("generic"))
+    candidate = result.candidates[0]
+
+    assert candidate.language == "markdown"
+    assert candidate.status == "excluded"
+    assert candidate.reason == "matched exclude glob: **/*.md"
+    assert candidate.filtered_line_count == 2
