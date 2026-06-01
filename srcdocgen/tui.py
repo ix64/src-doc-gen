@@ -116,20 +116,6 @@ def preview_syntax(candidate: FileCandidate) -> Syntax:
     )
 
 
-def position_counter(current_index: int, total: int) -> str:
-    if total <= 0:
-        return "0 / 0"
-    current = min(max(current_index + 1, 1), total)
-    return f"{current} / {total}"
-
-
-def preview_page_counter(line_count: int, viewport_height: int, scroll_y: float) -> str:
-    page_size = max(1, viewport_height)
-    total_pages = max(1, (max(1, line_count) + page_size - 1) // page_size)
-    current_page = min(max(int(scroll_y) // page_size + 1, 1), total_pages)
-    return f"{current_page} / {total_pages}"
-
-
 def set_candidate_review_status(candidate: FileCandidate, status: ReviewStatus) -> None:
     if status == "included":
         if not candidate.lines:
@@ -168,19 +154,8 @@ def _remove_value(values: list[str], value: str) -> None:
 def run_tui(repo: Path, out_dir: Path, config: AppConfig) -> None:
     from textual.app import App, ComposeResult
     from textual.containers import ScrollableContainer
-    from textual.message import Message
     from textual.screen import Screen
     from textual.widgets import DataTable, Footer, Header, Static
-
-    class PreviewScroll(ScrollableContainer):
-        class Scrolled(Message):
-            def __init__(self, scroll: PreviewScroll) -> None:
-                self.scroll = scroll
-                super().__init__()
-
-        def watch_scroll_y(self, old_value: float, new_value: float) -> None:
-            super().watch_scroll_y(old_value, new_value)
-            self.post_message(self.Scrolled(self))
 
     class CodePreviewScreen(Screen[None]):
         CSS = """
@@ -189,11 +164,6 @@ def run_tui(repo: Path, out_dir: Path, config: AppConfig) -> None:
         }
         #preview-code {
             height: 1fr;
-        }
-        #preview-page-counter {
-            height: 1;
-            padding: 0 1;
-            text-align: right;
         }
         #preview-content {
             width: auto;
@@ -211,7 +181,7 @@ def run_tui(repo: Path, out_dir: Path, config: AppConfig) -> None:
 
         def compose(self) -> ComposeResult:
             yield Static(preview_title(self.candidate), id="preview-title", markup=False)
-            yield PreviewScroll(
+            yield ScrollableContainer(
                 Static(
                     preview_syntax(self.candidate),
                     id="preview-content",
@@ -220,31 +190,13 @@ def run_tui(repo: Path, out_dir: Path, config: AppConfig) -> None:
                 id="preview-code",
                 can_focus=True,
             )
-            yield Static(id="preview-page-counter", markup=False)
             yield Footer()
 
         def on_mount(self) -> None:
-            self.query_one("#preview-code", PreviewScroll).focus()
-            self._update_preview_page_counter()
-
-        def on_resize(self) -> None:
-            self.call_after_refresh(self._update_preview_page_counter)
-
-        def on_preview_scroll_scrolled(self, _: PreviewScroll.Scrolled) -> None:
-            self._update_preview_page_counter()
+            self.query_one("#preview-code", ScrollableContainer).focus()
 
         def action_close_preview(self) -> None:
             self.dismiss()
-
-        def _update_preview_page_counter(self) -> None:
-            scroll = self.query_one("#preview-code", PreviewScroll)
-            self.query_one("#preview-page-counter", Static).update(
-                preview_page_counter(
-                    len(preview_text(self.candidate).splitlines()),
-                    scroll.size.height,
-                    scroll.scroll_y,
-                )
-            )
 
     class ReviewApp(App[None]):
         CSS = """
@@ -253,11 +205,6 @@ def run_tui(repo: Path, out_dir: Path, config: AppConfig) -> None:
         }
         DataTable {
             height: 1fr;
-        }
-        #position-counter {
-            height: 1;
-            padding: 0 1;
-            text-align: right;
         }
         """
 
@@ -275,7 +222,6 @@ def run_tui(repo: Path, out_dir: Path, config: AppConfig) -> None:
             yield Header()
             yield Static(id="summary", markup=False)
             yield DataTable(id="files")
-            yield Static(id="position-counter", markup=False)
             yield Footer()
 
         def on_mount(self) -> None:
@@ -370,10 +316,6 @@ def run_tui(repo: Path, out_dir: Path, config: AppConfig) -> None:
                     key=candidate.path,
                 )
             self._update_summary()
-            self._update_position_counter()
-
-        def on_data_table_row_highlighted(self, _: DataTable.RowHighlighted) -> None:
-            self._update_position_counter()
 
         def _current_candidate(self) -> FileCandidate | None:
             table = self.query_one("#files", DataTable)
@@ -439,12 +381,6 @@ def run_tui(repo: Path, out_dir: Path, config: AppConfig) -> None:
 
         def _set_summary(self, message: str) -> None:
             self.query_one("#summary", Static).update(message)
-
-        def _update_position_counter(self) -> None:
-            table = self.query_one("#files", DataTable)
-            self.query_one("#position-counter", Static).update(
-                position_counter(table.cursor_row, table.row_count)
-            )
 
     ReviewApp().run()
 
