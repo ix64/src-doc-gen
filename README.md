@@ -35,3 +35,7 @@ uv run srcdocgen generate --repo ./project --template python --out-dir ./softdoc
 内置模板：`android`、`ios`、`web`、`node`、`python`、`java`、`go`、`generic`。
 
 配置项支持软件名称、版本号、模板、包含/排除 glob、业务关键词、风险关键词、单文件最大行数、脱敏开关、页数和每页行数。
+
+## License
+
+MIT License. See [LICENSE](LICENSE).
