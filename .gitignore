@@ -8,3 +8,8 @@ wheels/
 
 # Virtual environments
 .venv
+
+# Private local documents and generated metadata
+docs/PRD.md
+docs/USER_GUIDE.md
+softdoc/manifest.json
