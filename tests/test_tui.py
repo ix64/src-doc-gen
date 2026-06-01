@@ -9,6 +9,8 @@ from srcdocgen.tui import (
     display_path,
     display_reason,
     display_status,
+    footer_key_sort_key,
+    FOOTER_KEY_ORDER,
     _invalidate_data_table_render_cache,
     is_preview_column,
     is_toggle_status_column,
@@ -222,7 +224,10 @@ def test_tui_key_bindings_keep_primary_actions_first() -> None:
         key: priority for key, _action, _label, priority in MAIN_KEY_BINDINGS
     }
 
-    assert main_keys[:3] == ["escape", "enter", "space"]
+    assert main_keys == list(FOOTER_KEY_ORDER)
+    assert sorted(reversed(FOOTER_KEY_ORDER), key=footer_key_sort_key) == list(
+        FOOTER_KEY_ORDER
+    )
     assert main_keys.index("left") > main_keys.index("s")
     assert main_keys.index("right") > main_keys.index("s")
     assert "p" not in main_keys

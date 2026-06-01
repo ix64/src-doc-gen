@@ -73,14 +73,16 @@ PREVIEW_KEY_BINDINGS = (
 )
 MAIN_KEY_BINDINGS = (
     ("escape", "quit", "退出", False),
-    ("enter", "preview", "预览", True),
     ("space", "toggle_status", "切换", False),
+    ("enter", "preview", "预览", True),
+    ("g", "generate", "生成", False),
+    ("r", "refresh", "刷新", False),
     ("s", "sort_current_column", "排序", False),
     ("left", "select_previous_column", "上一列", True),
     ("right", "select_next_column", "下一列", True),
-    ("g", "generate", "生成", False),
-    ("r", "refresh", "刷新", False),
 )
+FOOTER_KEY_ORDER = ("escape", "space", "enter", "g", "r", "s", "left", "right")
+FOOTER_KEY_ORDER_INDEX = {key: index for index, key in enumerate(FOOTER_KEY_ORDER)}
 
 TABLE_COLUMNS = (
     ("path", "文件路径"),
@@ -204,6 +206,10 @@ def column_key_at(index: int) -> str:
     return TABLE_COLUMNS[clamp_column_index(index)][0]
 
 
+def footer_key_sort_key(key: str) -> tuple[int, str]:
+    return (FOOTER_KEY_ORDER_INDEX.get(key, len(FOOTER_KEY_ORDER)), key)
+
+
 def _invalidate_data_table_render_cache(table: object) -> None:
     update_count = getattr(table, "_update_count", None)
     if isinstance(update_count, int):
@@ -304,6 +310,31 @@ def run_tui(repo: Path, out_dir: Path, config: AppConfig) -> None:
     from textual.coordinate import Coordinate
     from textual.screen import ModalScreen
     from textual.widgets import DataTable, Footer, Header, Static
+    from textual.widgets._footer import FooterKey
+
+    class OrderedFooter(Footer):
+        def compose(self) -> ComposeResult:
+            if not self._bindings_ready:
+                return
+            active_bindings = sorted(
+                self.screen.active_bindings.values(),
+                key=lambda active: footer_key_sort_key(active.binding.key),
+            )
+            bindings = [
+                (binding, enabled, tooltip)
+                for (_node, binding, enabled, tooltip) in active_bindings
+                if binding.show
+            ]
+            self.styles.grid_size_columns = len(bindings)
+            for binding, enabled, tooltip in bindings:
+                yield FooterKey(
+                    binding.key,
+                    self.app.get_key_display(binding),
+                    binding.description,
+                    binding.action,
+                    disabled=not enabled,
+                    tooltip=tooltip,
+                ).data_bind(compact=Footer.compact)
 
     class ReviewDataTable(DataTable):
         async def _on_click(self, event: events.Click) -> None:
@@ -373,7 +404,7 @@ def run_tui(repo: Path, out_dir: Path, config: AppConfig) -> None:
                 id="preview-code",
                 can_focus=True,
             )
-            yield Footer()
+            yield OrderedFooter()
 
         def on_mount(self) -> None:
             self.query_one("#preview-code", ScrollableContainer).focus()
@@ -408,7 +439,7 @@ def run_tui(repo: Path, out_dir: Path, config: AppConfig) -> None:
             yield Header()
             yield Static(id="summary", markup=False)
             yield ReviewDataTable(id="files")
-            yield Footer()
+            yield OrderedFooter()
 
         def on_mount(self) -> None:
             self.title = "软著源码材料生成器"
