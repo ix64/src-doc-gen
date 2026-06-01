@@ -30,7 +30,9 @@ def test_scan_repository_filters_tracked_source(tmp_path: Path) -> None:
     by_path = {candidate.path: candidate for candidate in result.candidates}
     assert by_path["src/service.py"].status == "included"
     assert by_path["src/service.py"].filtered_line_count == 3
+    assert by_path["package-lock.json"].language == "lock-file"
     assert by_path["package-lock.json"].status == "excluded"
+    assert by_path["package-lock.json"].reason == "matched exclude glob: **/package-lock.json"
 
 
 def test_scan_repository_keeps_lines_for_excluded_source(tmp_path: Path) -> None:
@@ -169,12 +171,13 @@ def test_scan_repository_excludes_plain_text_data_and_font_files(
     assert by_path["font.otf"].reason == "matched exclude glob: **/*.otf"
 
 
-def test_scan_repository_excludes_runtime_version_files(tmp_path: Path) -> None:
+def test_scan_repository_excludes_lock_files(tmp_path: Path) -> None:
     subprocess.run(["git", "init"], cwd=tmp_path, check=True, capture_output=True)
     (tmp_path / ".python-version").write_text("3.12\n", encoding="utf-8")
     (tmp_path / ".node-version").write_text("22\n", encoding="utf-8")
+    (tmp_path / "custom.lock").write_text("locked\n", encoding="utf-8")
     subprocess.run(
-        ["git", "add", ".python-version", ".node-version"],
+        ["git", "add", ".python-version", ".node-version", "custom.lock"],
         cwd=tmp_path,
         check=True,
         capture_output=True,
@@ -183,11 +186,14 @@ def test_scan_repository_excludes_runtime_version_files(tmp_path: Path) -> None:
     result = scan_repository(tmp_path, config_for_template("generic"))
     by_path = {candidate.path: candidate for candidate in result.candidates}
 
-    assert by_path[".python-version"].language == "runtime-version-file"
+    assert by_path[".python-version"].language == "lock-file"
     assert by_path[".python-version"].status == "excluded"
     assert by_path[".python-version"].reason == "matched exclude glob: **/.python-version"
-    assert by_path[".node-version"].language == "runtime-version-file"
+    assert by_path[".node-version"].language == "lock-file"
     assert by_path[".node-version"].status == "excluded"
+    assert by_path["custom.lock"].language == "lock-file"
+    assert by_path["custom.lock"].status == "excluded"
+    assert by_path["custom.lock"].reason == "matched exclude glob: **/*.lock"
 
 
 def test_scan_repository_applies_review_rules_from_config(tmp_path: Path) -> None:

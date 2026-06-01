@@ -32,9 +32,27 @@ REASON_LABELS = {
     "unknown source language": "未识别源码语言",
 }
 
+LANGUAGE_LABELS = {
+    "binary": "二进制",
+    "config-file": "配置文件",
+    "data-file": "数据文件",
+    "git-attributes": "Git 属性",
+    "ignore-rules": "规则文件",
+    "lock-file": "锁定文件",
+    "markdown": "文档",
+    "package-manager-rules": "包管理规则",
+    "plain-text": "纯文本",
+    "repository-rules": "仓库规则",
+    "unknown": "未知",
+}
+
 
 def display_status(candidate: FileCandidate) -> str:
     return STATUS_LABELS.get(candidate.status, candidate.status)
+
+
+def display_language(language: str) -> str:
+    return LANGUAGE_LABELS.get(language, language)
 
 
 def display_reason(reason: str) -> str:
@@ -183,7 +201,7 @@ def run_tui(repo: Path, out_dir: Path, config: AppConfig) -> None:
             ):
                 table.add_row(
                     candidate.path,
-                    candidate.language,
+                    display_language(candidate.language),
                     str(candidate.filtered_line_count),
                     str(candidate.business_score),
                     str(candidate.risk_score),

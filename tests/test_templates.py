@@ -16,9 +16,12 @@ def test_language_for_toml_config_files() -> None:
     assert language_for_path("pyproject.toml") == "config-file"
 
 
-def test_language_for_runtime_version_files() -> None:
-    assert language_for_path(".python-version") == "runtime-version-file"
-    assert language_for_path(".node-version") == "runtime-version-file"
+def test_language_for_lock_files() -> None:
+    assert language_for_path(".python-version") == "lock-file"
+    assert language_for_path(".node-version") == "lock-file"
+    assert language_for_path("package-lock.json") == "lock-file"
+    assert language_for_path("uv.lock") == "lock-file"
+    assert language_for_path("custom.lock") == "lock-file"
 
 
 def test_language_for_non_source_file_types() -> None:

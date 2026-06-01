@@ -1,6 +1,7 @@
 from srcdocgen.models import FileCandidate
 from srcdocgen.config import AppConfig
 from srcdocgen.tui import (
+    display_language,
     display_reason,
     display_status,
     set_candidate_review_status,
@@ -26,6 +27,12 @@ def test_tui_displays_status_and_reason_in_chinese() -> None:
 
 def test_tui_displays_known_review_reason_in_chinese() -> None:
     assert display_reason("unknown source language") == "未识别源码语言"
+
+
+def test_tui_displays_non_source_language_labels_in_chinese() -> None:
+    assert display_language("lock-file") == "锁定文件"
+    assert display_language("data-file") == "数据文件"
+    assert display_language("python") == "python"
 
 
 def test_set_candidate_review_status_can_include_excluded_source() -> None:
