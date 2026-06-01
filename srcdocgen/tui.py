@@ -258,8 +258,7 @@ def run_tui(repo: Path, out_dir: Path, config: AppConfig) -> None:
         """
 
         BINDINGS = [
-            ("escape", "close_preview", "返回"),
-            ("q", "close_preview", "返回"),
+            ("escape", "close_preview", "退出"),
         ]
 
         def __init__(self, candidate: FileCandidate) -> None:
@@ -297,13 +296,11 @@ def run_tui(repo: Path, out_dir: Path, config: AppConfig) -> None:
 
         BINDINGS = [
             ("space", "toggle_status", "切换"),
-            ("i", "include", "纳入"),
-            ("e", "exclude", "排除"),
             ("g", "generate", "生成"),
             ("p", "preview", "预览"),
             ("r", "refresh", "刷新"),
             ("s", "sort_current_column", "排序"),
-            ("q", "quit", "退出"),
+            ("escape", "quit", "退出"),
         ]
 
         def compose(self) -> ComposeResult:
