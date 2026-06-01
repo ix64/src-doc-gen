@@ -50,8 +50,8 @@ def generate_documents_from_scan(
     manifest_path = out_dir / "manifest.json"
     selection_path = out_dir / "selection.yml"
 
-    _write_pdf(pdf_path, selection.lines, config)
-    _write_docx(docx_path, selection.lines, config)
+    _write_pdf(pdf_path, selection.lines, config, selection.output_page_count)
+    _write_docx(docx_path, selection.lines, config, selection.output_page_count)
     _write_selection(selection_path, scan)
     _write_manifest(manifest_path, scan, selection, config, pdf_path, docx_path)
 
@@ -66,7 +66,12 @@ def generate_documents_from_scan(
     )
 
 
-def _write_pdf(path: Path, lines: list[SourceLine], config: AppConfig) -> None:
+def _write_pdf(
+    path: Path,
+    lines: list[SourceLine],
+    config: AppConfig,
+    page_count: int,
+) -> None:
     font_name = _register_mono_font()
     page_width, page_height = A4
     margin_x = 36
@@ -78,7 +83,7 @@ def _write_pdf(path: Path, lines: list[SourceLine], config: AppConfig) -> None:
 
     pdf = canvas.Canvas(str(path), pagesize=A4)
     pdf.setTitle("source-code")
-    for page_index in range(config.page_count):
+    for page_index in range(page_count):
         page_lines = _page_slice(lines, config, page_index)
         y = page_height - margin_top - font_size
         pdf.setFont(font_name, font_size)
@@ -91,13 +96,18 @@ def _write_pdf(path: Path, lines: list[SourceLine], config: AppConfig) -> None:
     pdf.save()
 
 
-def _write_docx(path: Path, lines: list[SourceLine], config: AppConfig) -> None:
+def _write_docx(
+    path: Path,
+    lines: list[SourceLine],
+    config: AppConfig,
+    page_count: int,
+) -> None:
     document = Document()
     normal_style = document.styles["Normal"]
     normal_style.font.name = "Courier New"
     normal_style.font.size = Pt(8)
 
-    for page_index in range(config.page_count):
+    for page_index in range(page_count):
         for row_index, line in enumerate(_page_slice(lines, config, page_index), start=1):
             global_line = page_index * config.lines_per_page + row_index
             paragraph = document.add_paragraph()
@@ -106,7 +116,7 @@ def _write_docx(path: Path, lines: list[SourceLine], config: AppConfig) -> None:
             run = paragraph.add_run(f"{global_line:04d} {line.text}")
             run.font.name = "Courier New"
             run.font.size = Pt(8)
-        if page_index < config.page_count - 1:
+        if page_index < page_count - 1:
             document.paragraphs[-1].runs[-1].add_break(WD_BREAK.PAGE)
     document.save(path)
 
@@ -142,6 +152,8 @@ def _write_manifest(
         "line_count": len(selection.lines),
         "available_line_count": selection.available_line_count,
         "required_line_count": selection.required_line_count,
+        "output_page_count": selection.output_page_count,
+        "warning": selection.warning,
         "segment_counts": {
             "front": sum(1 for line in selection.lines if line.segment == "front"),
             "back": sum(1 for line in selection.lines if line.segment == "back"),
@@ -167,7 +179,7 @@ def _page_slice(
     start = page_index * config.lines_per_page
     end = start + config.lines_per_page
     page_lines = lines[start:end]
-    if len(page_lines) != config.lines_per_page:
+    if not page_lines:
         raise ValueError("selected line count does not match configured page layout")
     return page_lines
 

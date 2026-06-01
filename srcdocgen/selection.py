@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from math import ceil
+
 from .config import AppConfig
 from .errors import InsufficientSourceError
 from .models import FileCandidate, ScanResult, SelectionResult, SourceLine
@@ -23,11 +25,20 @@ def select_lines(scan: ScanResult, config: AppConfig) -> SelectionResult:
         available_lines.extend(_candidate_lines(candidate, segment="all"))
 
     available = len(available_lines)
-    if available < required:
+    warning = None
+    if available == 0:
         raise InsufficientSourceError(available=available, required=required)
 
-    if available == required:
+    if available < required:
         selected = available_lines
+        output_page_count = ceil(available / config.lines_per_page)
+        warning = (
+            f"过滤后源码仅 {available} 行，少于默认要求 {required} 行；"
+            "建议上传全部源代码。"
+        )
+    elif available == required:
+        selected = available_lines
+        output_page_count = config.page_count
     else:
         front_count = (config.page_count // 2) * config.lines_per_page
         back_count = required - front_count
@@ -40,6 +51,7 @@ def select_lines(scan: ScanResult, config: AppConfig) -> SelectionResult:
             for line in available_lines[-back_count:]
         ]
         selected = front + back
+        output_page_count = config.page_count
 
     by_path = {candidate.path: candidate for candidate in scan.candidates}
     for line in selected:
@@ -49,6 +61,8 @@ def select_lines(scan: ScanResult, config: AppConfig) -> SelectionResult:
         lines=selected,
         available_line_count=available,
         required_line_count=required,
+        output_page_count=output_page_count,
+        warning=warning,
     )
 
 

@@ -70,3 +70,29 @@ def test_generate_documents_from_scan_respects_modified_status(tmp_path: Path) -
     assert {line.path for line in result.selection.lines} == {"second.py"}
     assert by_path["first.py"].selected_line_count == 0
     assert by_path["second.py"].selected_line_count == 5
+
+
+def test_generate_documents_writes_all_lines_for_short_project(tmp_path: Path) -> None:
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    subprocess.run(["git", "init"], cwd=repo, check=True, capture_output=True)
+    (repo / "small.py").write_text(
+        "\n".join(f"def small_{index}(): return {index}" for index in range(1, 8)),
+        encoding="utf-8",
+    )
+    subprocess.run(["git", "add", "small.py"], cwd=repo, check=True, capture_output=True)
+
+    result = generate_documents(
+        repo,
+        tmp_path / "out",
+        AppConfig(page_count=3, lines_per_page=5),
+    )
+    manifest = json.loads(result.manifest_path.read_text(encoding="utf-8"))
+
+    assert result.selection.available_line_count == 7
+    assert len(result.selection.lines) == 7
+    assert result.selection.output_page_count == 2
+    assert result.selection.warning == "过滤后源码仅 7 行，少于默认要求 15 行；建议上传全部源代码。"
+    assert manifest["line_count"] == 7
+    assert manifest["output_page_count"] == 2
+    assert manifest["warning"] == result.selection.warning

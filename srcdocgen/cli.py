@@ -77,6 +77,8 @@ def _cmd_generate(args: argparse.Namespace) -> int:
     print(f"generated {result.docx_path}")
     print(f"generated {result.manifest_path}")
     print(f"generated {result.selection_path}")
+    if result.selection.warning:
+        print(f"提示：{result.selection.warning}")
     return 0
 
 

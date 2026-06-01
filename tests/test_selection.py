@@ -1,9 +1,6 @@
 from pathlib import Path
 
-import pytest
-
 from srcdocgen.config import AppConfig
-from srcdocgen.errors import InsufficientSourceError
 from srcdocgen.models import FileCandidate, ScanResult
 from srcdocgen.selection import select_lines
 
@@ -43,9 +40,11 @@ def test_select_lines_uses_front_and_back_segments() -> None:
         "back",
     ]
     assert candidate.selected_line_count == 6
+    assert selection.output_page_count == 2
+    assert selection.warning is None
 
 
-def test_select_lines_fails_when_source_is_short() -> None:
+def test_select_lines_uses_all_lines_when_source_is_short() -> None:
     candidate = FileCandidate(
         path="src/app.py",
         language="python",
@@ -60,5 +59,10 @@ def test_select_lines_fails_when_source_is_short() -> None:
     )
     scan = ScanResult(repo=Path("."), commit=None, dirty=False, candidates=[candidate])
 
-    with pytest.raises(InsufficientSourceError):
-        select_lines(scan, AppConfig(page_count=1, lines_per_page=3))
+    selection = select_lines(scan, AppConfig(page_count=1, lines_per_page=3))
+
+    assert [line.text for line in selection.lines] == ["a", "b"]
+    assert [line.segment for line in selection.lines] == ["all", "all"]
+    assert candidate.selected_line_count == 2
+    assert selection.output_page_count == 1
+    assert selection.warning == "过滤后源码仅 2 行，少于默认要求 3 行；建议上传全部源代码。"

@@ -72,3 +72,5 @@ class SelectionResult:
     lines: list[SourceLine]
     available_line_count: int
     required_line_count: int
+    output_page_count: int
+    warning: str | None = None

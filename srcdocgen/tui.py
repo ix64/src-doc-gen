@@ -127,7 +127,10 @@ def run_tui(repo: Path, out_dir: Path, config: AppConfig) -> None:
             except SrcDocGenError as error:
                 self._set_summary(f"导出失败：{error}")
                 return
-            self._set_summary(f"已导出 {len(result.selection.lines)} 行源码到 {result.out_dir}")
+            message = f"已导出 {len(result.selection.lines)} 行源码到 {result.out_dir}"
+            if result.selection.warning:
+                message = f"{message} | {result.selection.warning}"
+            self._set_summary(message)
 
         def _load_scan(self) -> None:
             table = self.query_one("#files", DataTable)
