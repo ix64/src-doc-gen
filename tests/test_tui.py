@@ -218,8 +218,12 @@ def test_tui_status_column_toggles_status() -> None:
 def test_tui_key_bindings_put_escape_and_space_first() -> None:
     main_keys = [key for key, _action, _label, _priority in MAIN_KEY_BINDINGS]
     preview_keys = [key for key, _action, _label in PREVIEW_KEY_BINDINGS]
+    main_priorities = {key: priority for key, _action, _label, priority in MAIN_KEY_BINDINGS}
 
     assert main_keys[:2] == ["escape", "space"]
+    assert main_keys[2] == "enter"
+    assert "p" not in main_keys
+    assert main_priorities["enter"] is True
     assert preview_keys == ["escape", "space"]
     assert set(preview_keys).isdisjoint({"g", "p", "r", "s"})
 

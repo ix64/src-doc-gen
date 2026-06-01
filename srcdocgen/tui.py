@@ -74,10 +74,10 @@ PREVIEW_KEY_BINDINGS = (
 MAIN_KEY_BINDINGS = (
     ("escape", "quit", "退出", False),
     ("space", "toggle_status", "切换", False),
+    ("enter", "preview", "预览", True),
     ("left", "select_previous_column", "上一列", True),
     ("right", "select_next_column", "下一列", True),
     ("g", "generate", "生成", False),
-    ("p", "preview", "预览", False),
     ("r", "refresh", "刷新", False),
     ("s", "sort_current_column", "排序", False),
 )
